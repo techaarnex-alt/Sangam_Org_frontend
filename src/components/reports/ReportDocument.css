@@ -1,0 +1,384 @@
+/*
+ * New Sangam Diagnostic Centre - laboratory report sheet.
+ * A4 pages printed on the Sangam stationery (report.jpeg).  The stationery
+ * carries the letterhead and footer; "Without letterhead" hides it so the same
+ * layout can be printed on pre-printed paper.
+ */
+.sangam-document {
+  --sd-ink: #1c2321;
+  --sd-teal: #2d5f58;
+  --sd-teal-dark: #1f4a44;
+  --sd-gold: #e6c050;
+  --sd-rule: #d5e1dc;
+  --sd-muted: #5f6f6b;
+  --sd-sans: Arial, Helvetica, sans-serif;
+  width: 210mm;
+  margin: 0 auto;
+  color: var(--sd-ink);
+  /* Printed-report typography standard.  The laboratory name is part of the
+     supplied letterhead artwork; all generated report text uses Arial. */
+  font-family: var(--sd-sans);
+  page: sangam-report;
+}
+
+@page sangam-report {
+  size: A4 portrait;
+  margin: 0;
+}
+
+.sangam-document .rk-report-paper {
+  position: relative;
+  box-sizing: border-box;
+  width: 210mm;
+  height: 297mm;
+  margin: 0 auto 8mm;
+  padding: 52mm 12mm 0;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(30, 57, 111, 0.14);
+  break-after: page;
+  page-break-after: always;
+}
+
+.sangam-document .rk-report-paper:last-child {
+  break-after: auto;
+  page-break-after: auto;
+}
+
+.sangam-document .rk-print-stationery {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 210mm;
+  height: 297mm;
+  max-width: none;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+.sangam-document .rk-report-paper > :not(.rk-print-stationery) {
+  position: relative;
+  z-index: 2;
+}
+
+/* ---- patient box ---------------------------------------------------- */
+.sangam-document .rk-patient-box {
+  display: grid;
+  grid-template-columns: 1.18fr 1fr;
+  column-gap: 8mm;
+  padding: 2.6mm 2.4mm 2.4mm;
+  border: 1px solid var(--sd-gold);
+  border-radius: 1.6mm;
+  background: rgba(255, 255, 255, 0.35);
+  font-family: var(--sd-sans);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sangam-document .rk-patient-box p {
+  display: grid;
+  grid-template-columns: 34mm 1fr;
+  align-items: baseline;
+  margin: 0 0 1.55mm;
+  white-space: nowrap;
+}
+
+.sangam-document .rk-patient-box > div:last-child p {
+  grid-template-columns: 31mm 1fr;
+}
+
+.sangam-document .rk-patient-box p:last-child {
+  margin-bottom: 0;
+}
+
+.sangam-document .rk-patient-box strong {
+  color: var(--sd-teal);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sangam-document .rk-patient-box .rk-colon {
+  display: inline;
+}
+
+/* ---- results table -------------------------------------------------- */
+.sangam-document .rk-supplied-table {
+  width: 100%;
+  margin-top: 4mm;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.sangam-document .rk-supplied-table th {
+  padding: 2.2mm 2mm;
+  border-top: 2px solid var(--sd-teal);
+  border-bottom: 1px solid var(--sd-teal);
+  color: var(--sd-teal-dark);
+  /* Report column headings */
+  font: 700 14px / 1.15 var(--sd-sans);
+  letter-spacing: 0.07em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.sangam-document .rk-supplied-table th:first-child {
+  padding-left: 2mm;
+  text-align: left;
+}
+
+.sangam-document .rk-supplied-table th:nth-child(1) { width: 30%; }
+.sangam-document .rk-supplied-table th:nth-child(2) { width: 13%; }
+.sangam-document .rk-supplied-table th:nth-child(3) { width: 12%; }
+.sangam-document .rk-supplied-table th:nth-child(4) { width: 45%; }
+
+.sangam-document .rk-supplied-table td {
+  padding: 3.4mm 2mm 3.2mm;
+  border-bottom: 1px solid var(--sd-rule);
+  font-family: var(--sd-sans);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.3;
+  text-align: center;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.sangam-document .rk-supplied-table td:first-child {
+  text-align: left;
+}
+
+/* Reference ranges must stay slightly smaller than a result value. */
+.sangam-document .rk-supplied-table td:nth-child(4) {
+  font-size: 9.5px;
+}
+
+.sangam-document .rk-supplied-table tbody tr:last-child td {
+  border-bottom-color: transparent;
+}
+
+.sangam-document .rk-supplied-table tr {
+  break-inside: avoid;
+}
+
+.sangam-document .rk-supplied-table td br {
+  display: none;
+}
+
+.sangam-document .rk-supplied-table .test-name {
+  display: block;
+  color: var(--sd-teal-dark);
+  font-family: var(--sd-sans);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.sangam-document .rk-method {
+  display: block;
+  margin-top: 0.4mm;
+  color: var(--sd-muted);
+  font-family: var(--sd-sans);
+  font-size: 9px;
+  font-weight: 400;
+}
+
+.sangam-document .rk-department-row td {
+  padding: 4.5mm 0 1.6mm;
+  border-bottom: 0;
+}
+
+.sangam-document .rk-department {
+  margin: 0 18%;
+  padding: 1mm 2mm;
+  border: 1px solid var(--sd-teal);
+  border-radius: 1.2mm;
+  color: var(--sd-teal-dark);
+  /* Test category */
+  font: 700 10.5px / 1.25 var(--sd-sans);
+  letter-spacing: 0.15em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* ---- Abnormal result values ------------------------------------------ */
+.sangam-document .rk-supplied-table td.sangam-result-abnormal {
+  color: var(--sd-ink);
+  font-family: var(--sd-sans);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.sangam-document .sangam-interpretation {
+  margin: 4mm 0 0;
+  font-family: var(--sd-sans);
+  font-size: 9px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+/* ---- end of report and per-page signatures --------------------------- */
+.sangam-document .rk-end {
+  position: absolute !important;
+  top: 223.5mm;
+  left: 44mm;
+  right: 12mm;
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  width: 117mm;
+  color: var(--sd-muted);
+  font: 700 8px / 1 var(--sd-sans);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sangam-document .rk-end::before,
+.sangam-document .rk-end::after {
+  content: '';
+  flex: 1 1 auto;
+  border-top: 1px dotted #8fa09b;
+}
+
+.sangam-document .sangam-page-signatures {
+  position: absolute !important;
+  top: 223.5mm;
+  left: 12mm;
+  right: 12mm;
+  height: 34mm;
+  display: block;
+  font: 400 8px / 1.25 var(--sd-sans);
+}
+
+.sangam-document .sangam-incharge-signature {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 42mm;
+}
+
+.sangam-document .sangam-signature-line {
+  display: block;
+  margin-bottom: 1.8mm;
+  border-top: 1px solid var(--sd-teal);
+}
+
+.sangam-document .sangam-incharge-signature b {
+  display: block;
+  color: var(--sd-teal-dark);
+  font-family: var(--sd-sans);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sangam-document .sangam-incharge-signature > span:last-child {
+  display: block;
+  margin-top: 2.2mm;
+  font-family: var(--sd-sans);
+  font-size: 8px;
+}
+
+.sangam-document .sangam-page-number {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: block;
+  font: 400 9px / 1.2 var(--sd-sans);
+  text-align: center;
+}
+
+.sangam-document .sangam-doctor-signature {
+  position: absolute;
+  right: 0;
+  top: 0;
+  text-align: right;
+  line-height: 1.25;
+}
+
+.sangam-document .sangam-authorised-label {
+  display: block;
+  margin-bottom: 0.6mm;
+  color: #8b1e1e;
+  font: 700 8px / 1.2 var(--sd-sans);
+}
+
+.sangam-document .sangam-doctor-signature img {
+  display: block;
+  width: 31mm;
+  height: 11mm;
+  margin: 0 0 1.2mm auto;
+  object-fit: contain;
+  object-position: right bottom;
+  mix-blend-mode: multiply;
+}
+
+.sangam-document .sangam-doctor-signature b {
+  display: block;
+  color: var(--sd-teal-dark);
+  font-family: var(--sd-sans);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sangam-document .sangam-doctor-signature strong {
+  display: block;
+  font-family: var(--sd-sans);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.sangam-document .sangam-doctor-signature span:not(.sangam-authorised-label) {
+  display: block;
+  font-family: var(--sd-sans);
+  font-size: 8px;
+}
+
+.sangam-document .sangam-doctor-signature small {
+  display: block;
+  margin-top: 0.4mm;
+  color: var(--sd-muted);
+  font-family: var(--sd-sans);
+  font-size: 8px;
+}
+
+/* ---- letterhead / without letterhead --------------------------------- */
+.sangam-document .rk-without-letterhead {
+  background: #fff;
+}
+
+.sangam-document.without-letterhead .rk-report-paper {
+  box-shadow: 0 8px 22px rgba(30, 57, 111, 0.12);
+}
+
+@media (max-width: 900px) {
+  .sangam-document {
+    zoom: 0.62;
+  }
+}
+
+/* ---- print ----------------------------------------------------------- */
+@media print {
+  .sangam-document {
+    width: 210mm;
+    margin: 0;
+    zoom: 1;
+  }
+
+  .sangam-document .rk-report-paper {
+    margin: 0;
+    box-shadow: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .sangam-document .rk-print-stationery {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

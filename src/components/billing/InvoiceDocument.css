@@ -1,0 +1,274 @@
+/*
+ * New Sangam Diagnostic Centre - invoice (bill) sheet, A4.
+ * Golden header band with the SD logo, crimson table header, cream paper.
+ */
+#rkInvoiceArea {
+  --inv-red: #d90927;
+  --inv-red-dark: #9b0018;
+  --inv-ink: #20241f;
+  --inv-muted: #66736e;
+  --inv-line: #dde7e3;
+  width: 210mm;
+  margin: 0 auto;
+  font-family: 'Segoe UI', Roboto, Arial, Helvetica, sans-serif;
+  color: var(--inv-ink);
+  page: sangam-invoice;
+}
+
+@page sangam-invoice {
+  size: A4 portrait;
+  margin: 0;
+}
+
+#rkInvoiceArea .rk-invoice {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto 8mm;
+  padding: 0 11mm 10mm;
+  background: #fffef7;
+  box-shadow: 0 12px 28px rgba(42, 33, 24, 0.14);
+}
+
+/* ---- header band ----------------------------------------------------- */
+#rkInvoiceArea .rk-invoice-head {
+  position: relative;
+  display: grid;
+  grid-template-columns: 11mm 1fr auto;
+  align-items: center;
+  gap: 6mm;
+  margin: 0 -11mm 7mm;
+  padding: 4.2mm 11mm 4.2mm 4mm;
+  background: linear-gradient(100deg, #ffd300, #f1ba00);
+  border-bottom: 1mm solid var(--inv-red);
+}
+
+#rkInvoiceArea .rk-invoice-head img {
+  width: 11mm;
+  height: 11mm;
+  object-fit: contain;
+}
+
+#rkInvoiceArea .rk-invoice-head h1 {
+  margin: 0;
+  color: var(--inv-red-dark);
+  font: 800 21px / 1.1 Arial, Helvetica, sans-serif;
+  letter-spacing: 0.6px;
+}
+
+#rkInvoiceArea .rk-invoice-head p {
+  margin: 1.2mm 0 0;
+  color: #43391a;
+  font: 600 9.5px / 1.25 Arial, Helvetica, sans-serif;
+}
+
+#rkInvoiceArea .rk-invoice-title {
+  text-align: right;
+  color: var(--inv-red-dark);
+  font-size: 9.5px;
+  line-height: 1.4;
+}
+
+#rkInvoiceArea .rk-invoice-title b {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+
+#rkInvoiceArea .rk-invoice-title span {
+  display: block;
+}
+
+/* ---- patient block --------------------------------------------------- */
+#rkInvoiceArea .rk-invoice-info {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 8mm;
+  padding: 3.4mm 3mm;
+  border: 1px solid #dfe8e4;
+  border-radius: 1.6mm;
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 11.5px;
+  line-height: 1;
+}
+
+#rkInvoiceArea .rk-invoice-info p {
+  margin: 0 0 2.4mm;
+  white-space: nowrap;
+}
+
+#rkInvoiceArea .rk-invoice-info strong {
+  display: inline-block;
+  width: 31mm;
+}
+
+#rkInvoiceArea .rk-invoice-info p:last-child {
+  margin-bottom: 0;
+}
+
+#rkInvoiceArea .rk-invoice-info strong {
+  color: #34483f;
+}
+
+#rkInvoiceArea .rk-invoice-status {
+  display: inline-block;
+  width: fit-content;
+  padding: 1.1mm 2.6mm;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+#rkInvoiceArea .rk-invoice-status.paid {
+  background: #d9f1e6;
+  color: #11654a;
+}
+
+#rkInvoiceArea .rk-invoice-status.due {
+  background: #ffe3dc;
+  color: #a1260f;
+}
+
+/* ---- services table -------------------------------------------------- */
+#rkInvoiceArea .rk-invoice-table {
+  width: 100%;
+  margin-top: 6.5mm;
+  border-collapse: collapse;
+}
+
+#rkInvoiceArea .rk-invoice-table th {
+  padding: 2.9mm 2.4mm;
+  background: var(--inv-red) !important;
+  color: #fff !important;
+  font: 700 10.5px / 1.2 'Segoe UI', Arial, sans-serif;
+  letter-spacing: 0.1em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+#rkInvoiceArea .rk-invoice-table th:first-child { width: 12mm; }
+#rkInvoiceArea .rk-invoice-table th:last-child { text-align: right; width: 32mm; }
+
+#rkInvoiceArea .rk-invoice-table td {
+  padding: 2.5mm 2.4mm;
+  border-bottom: 1px solid var(--inv-line);
+  font-size: 12px;
+  line-height: 1.35;
+  vertical-align: middle;
+}
+
+#rkInvoiceArea .rk-invoice-table td:first-child {
+  color: #8a9893;
+}
+
+#rkInvoiceArea .rk-invoice-table td:last-child {
+  text-align: right;
+  padding-right: 2.4mm;
+}
+
+#rkInvoiceArea .rk-invoice-table tr {
+  break-inside: avoid;
+}
+
+/* ---- totals ---------------------------------------------------------- */
+#rkInvoiceArea .rk-invoice-summary {
+  align-self: flex-end;
+  width: 78mm;
+  margin-top: 5mm;
+  padding-top: 1mm;
+  border-top: 3px solid var(--inv-red);
+  font-size: 11.5px;
+  break-inside: avoid;
+}
+
+#rkInvoiceArea .rk-invoice-summary p {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  padding: 1.7mm 0;
+  color: #55625d;
+}
+
+#rkInvoiceArea .rk-invoice-summary p b {
+  color: var(--inv-ink);
+}
+
+#rkInvoiceArea .rk-invoice-summary p:nth-child(2) {
+  border-bottom: 1px solid var(--inv-line);
+}
+
+#rkInvoiceArea .rk-invoice-summary .grand {
+  padding: 2.4mm 0 2mm;
+  color: var(--inv-red-dark);
+  font: 800 16px / 1.1 Arial, Helvetica, sans-serif;
+}
+
+#rkInvoiceArea .rk-invoice-summary .grand span {
+  color: var(--inv-red-dark);
+}
+
+/* ---- footer ---------------------------------------------------------- */
+#rkInvoiceArea .rk-invoice-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-top: auto;
+  padding-top: 3mm;
+  border-top: 1px solid var(--inv-line);
+  color: var(--inv-muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+  break-inside: avoid;
+}
+
+#rkInvoiceArea .rk-invoice-foot > div:first-child {
+  padding-top: 0;
+}
+
+#rkInvoiceArea .rk-invoice-foot b {
+  color: var(--inv-ink);
+}
+
+#rkInvoiceArea .rk-invoice-foot img {
+  display: none;
+}
+
+#rkInvoiceArea .rk-invoice-summary + .rk-invoice-foot {
+  margin-top: auto;
+}
+
+#rkInvoiceArea .rk-invoice::after {
+  content: '';
+  display: block;
+  flex: 0 0 8mm;
+}
+
+@media (max-width: 900px) {
+  #rkInvoiceArea {
+    zoom: 0.6;
+  }
+}
+
+@media print {
+  #rkInvoiceArea {
+    width: 210mm;
+    margin: 0;
+    zoom: 1;
+  }
+
+  #rkInvoiceArea .rk-invoice {
+    margin: 0;
+    box-shadow: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  #rkInvoiceArea .rk-invoice-title {
+    display: none;
+  }
+}

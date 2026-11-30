@@ -1,0 +1,289 @@
+/*
+ * New Sangam Diagnostic Centre - brand theme
+ * "Gold & Crimson": colours taken from the Sangam logo (crimson S, golden
+ * yellow header band, charcoal D).  Loaded after styles.css so it can restyle
+ * every screen without touching the workflow components.
+ */
+:root {
+  --sd-red: #d90927;
+  --sd-red-dark: #9d0019;
+  --sd-gold: #ffc400;
+  --sd-gold-soft: #ffe28a;
+  --sd-cream: #fffaf0;
+  --sd-charcoal: #1f1a17;
+  --sd-charcoal-2: #2e2620;
+  --sd-ink: #2a2118;
+  color: var(--sd-ink);
+  background: var(--sd-cream);
+}
+
+body {
+  background:
+    radial-gradient(900px 420px at 100% 0, rgba(255, 196, 0, 0.14), transparent 70%),
+    radial-gradient(700px 360px at 0 100%, rgba(217, 9, 39, 0.06), transparent 70%),
+    var(--sd-cream);
+}
+
+.app-shell {
+  background: transparent !important;
+}
+
+/* ---------- buttons ---------- */
+button:not(.secondary):not(.link-btn):not([class*='sidebar']):not([class*='toggle']):not([class*='icon']):not([class*='eye']):not([class*='password']):not([class*='show']) {
+  background: linear-gradient(135deg, var(--sd-red), #b50620);
+  box-shadow: 0 6px 14px rgba(217, 9, 39, 0.22);
+}
+
+button:not(.secondary):not(.link-btn):not([class*='sidebar']):not([class*='toggle']):not([class*='icon']):not([class*='eye']):not([class*='password']):not([class*='show']):hover {
+  background: linear-gradient(135deg, #e5122f, var(--sd-red-dark));
+}
+
+button.secondary {
+  background: #fff;
+  color: var(--sd-red-dark);
+  border: 1px solid #f0cf6a;
+}
+
+button.secondary:hover {
+  background: #fff4cc;
+  color: var(--sd-red-dark);
+}
+
+/* ---------- sidebar: charcoal with golden active item ---------- */
+aside.sidebar-aside {
+  background:
+    radial-gradient(260px 200px at 0 0, rgba(255, 196, 0, 0.16), transparent 70%),
+    linear-gradient(180deg, var(--sd-charcoal), var(--sd-charcoal-2)) !important;
+  border-right: 0 !important;
+  box-shadow: 6px 0 24px rgba(31, 26, 23, 0.18) !important;
+}
+
+.sidebar-header {
+  border-bottom: 1px solid rgba(255, 196, 0, 0.18) !important;
+}
+
+.sangam-mark.compact b,
+.sidebar-aside .sangam-mark b {
+  color: #fff !important;
+}
+
+.sidebar-aside .sangam-mark strong {
+  color: var(--sd-gold) !important;
+}
+
+.sidebar-aside .sangam-mark strong em {
+  color: #ff8a98 !important;
+}
+
+.logo-image {
+  border: 2px solid var(--sd-gold) !important;
+  background: #fff;
+}
+
+.sidebar-toggle-btn,
+.sidebar-toggle-btn-collapsed {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 196, 0, 0.3) !important;
+  color: var(--sd-gold) !important;
+  box-shadow: none !important;
+}
+
+.sidebar-action-btn {
+  background: linear-gradient(135deg, var(--sd-red), #b50620) !important;
+  box-shadow: 0 8px 18px rgba(217, 9, 39, 0.4) !important;
+}
+
+.sidebar-nav-item {
+  color: #e6dac4 !important;
+}
+
+.sidebar-nav-item:hover {
+  background: rgba(255, 196, 0, 0.12) !important;
+  color: var(--sd-gold) !important;
+}
+
+.sidebar-nav-item.active {
+  background: linear-gradient(135deg, var(--sd-gold), #ffd84d) !important;
+  color: #2a1a00 !important;
+  box-shadow: inset 4px 0 0 var(--sd-red), 0 6px 16px rgba(255, 196, 0, 0.28) !important;
+}
+
+.sidebar-nav-item.active .nav-icon,
+.sidebar-nav-item.active .sidebar-nav-label {
+  color: #2a1a00 !important;
+}
+
+.sidebar-nav-item.logout,
+.sidebar-nav-item.logout .sidebar-icon-wrapper,
+.sidebar-nav-item.logout .sidebar-nav-label {
+  color: #ff8a98 !important;
+}
+
+.sidebar-nav-item.logout:hover {
+  background: rgba(217, 9, 39, 0.25) !important;
+  color: #fff !important;
+}
+
+.sidebar-footer {
+  border-top: 1px solid rgba(255, 196, 0, 0.18) !important;
+}
+
+.aarnex-credit {
+  color: #bba98a !important;
+}
+
+.aarnex-credit b {
+  color: var(--sd-gold) !important;
+}
+
+/* ---------- top bar ---------- */
+.app-topbar,
+header.app-topbar {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-bottom: 0 !important;
+  box-shadow: 0 3px 0 0 var(--sd-gold), 0 8px 18px rgba(42, 33, 24, 0.06) !important;
+  position: relative;
+}
+
+.app-topbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 3px;
+  background: linear-gradient(90deg, var(--sd-red) 0, var(--sd-red) 22%, var(--sd-gold) 22%, var(--sd-gold) 100%);
+}
+
+/* ---------- headings, panels ---------- */
+.page-head h1,
+.page-container > h1,
+.panel h1 {
+  color: var(--sd-charcoal) !important;
+}
+
+.eyebrow {
+  color: var(--sd-red) !important;
+}
+
+.panel,
+.card,
+.stat-card {
+  border-color: #f1e2b6 !important;
+  box-shadow: 0 10px 26px rgba(120, 80, 0, 0.07) !important;
+}
+
+table:not(.rk-invoice-table):not(.rk-supplied-table) th {
+  background: linear-gradient(180deg, #fff3c9, #ffe9a3) !important;
+  color: #5a1f0d !important;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 0 !important;
+  border-color: var(--sd-gold) !important;
+  box-shadow: 0 0 0 3px rgba(255, 196, 0, 0.35) !important;
+}
+
+/* ---------- login ---------- */
+.login {
+  background:
+    radial-gradient(620px 420px at 12% 8%, rgba(255, 196, 0, 0.45), transparent 70%),
+    radial-gradient(560px 420px at 92% 96%, rgba(217, 9, 39, 0.4), transparent 70%),
+    linear-gradient(135deg, #1b1613, #2b231d 55%, #3a1018) !important;
+  color: #fff7e2 !important;
+}
+
+.login-brand-panel .sangam-mark b {
+  color: #fff !important;
+}
+
+.login-brand-panel .sangam-mark strong {
+  color: var(--sd-gold) !important;
+}
+
+.login-eyebrow {
+  color: var(--sd-gold) !important;
+}
+
+.login-title {
+  color: #fff !important;
+}
+
+.login-title .sub-abbr {
+  color: var(--sd-gold) !important;
+}
+
+.login-doctor-tag {
+  background: rgba(255, 196, 0, 0.12) !important;
+  border: 1px solid rgba(255, 196, 0, 0.45) !important;
+  color: #fff !important;
+}
+
+.login-doctor-tag * {
+  color: inherit;
+}
+
+.service-chip {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 196, 0, 0.28) !important;
+  color: #fff7e2 !important;
+}
+
+.service-chip .chip-bullet {
+  color: var(--sd-gold) !important;
+}
+
+.login-contact-card {
+  background: rgba(0, 0, 0, 0.35) !important;
+  border: 1px solid rgba(255, 196, 0, 0.25) !important;
+  border-left: 4px solid var(--sd-gold) !important;
+}
+
+.login-contact-card .contact-label {
+  color: var(--sd-gold) !important;
+}
+
+.login-contact-card .contact-value {
+  color: #fff !important;
+}
+
+.login-contact-card svg {
+  color: var(--sd-gold) !important;
+}
+
+.login-card,
+.login > section:last-child {
+  border-top: 6px solid var(--sd-gold) !important;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5) !important;
+}
+
+.login-card h2,
+.login > section:last-child h2 {
+  color: var(--sd-charcoal) !important;
+}
+
+.login .link-btn,
+.login-forgot-row .link-btn {
+  color: var(--sd-red-dark) !important;
+}
+
+/* ---------- dashboard quick actions: crimson / charcoal / gold / crimson ---------- */
+.action-card:nth-child(1) { background: linear-gradient(135deg, #8f0016, #e0102c) !important; }
+.action-card:nth-child(2) { background: linear-gradient(135deg, #1f1a17, #4a3b2e) !important; }
+.action-card:nth-child(3) { background: linear-gradient(135deg, #e6a800, #ffd23f) !important; color: #2a1a00 !important; }
+.action-card:nth-child(3) * { color: #2a1a00 !important; }
+.action-card:nth-child(4) { background: linear-gradient(135deg, #d90927, #ff5a3c) !important; }
+.action-card { box-shadow: 0 10px 22px rgba(42, 33, 24, 0.16) !important; }
+
+/* ---------- profile ---------- */
+.profile-edit-btn {
+  background: #fff4cc !important;
+  color: #8a1e00 !important;
+  border: 1px solid #f0cf6a !important;
+  box-shadow: none !important;
+}
+.profile-edit-btn:hover {
+  background: #ffe9a3 !important;
+}
