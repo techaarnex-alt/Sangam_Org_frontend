@@ -7,14 +7,9 @@ import React, {
 } from 'react';
 import { api } from '../api';
 import {
-  STORAGE_KEY,
-  CATALOGUE_VERSION,
-  DEFAULT_USER,
   DEFAULT_LAB_PROFILE,
-  TEST_GROUPS as FALLBACK_TEST_GROUPS,
 } from '../constants';
 import {
-  load,
   normalise,
   normaliseDoctor,
   mergeDoctors,
@@ -25,7 +20,6 @@ import {
   isToday,
   makeId,
   printDocument,
-  persistState,
 } from '../utils/helpers';
 
 export const AppContext = createContext(null);
@@ -48,7 +42,7 @@ export function AppProvider({ children }) {
     return 'dashboard';
   };
 
-  const [data, setData] = useState(load);
+  const [data, setData] = useState(() => normalise());
   const [view, setView] = useState(getInitialView);
   const [selectedId, setSelectedId] = useState(null);
   const [invoiceId, setInvoiceId] = useState(null);
@@ -99,39 +93,19 @@ export function AppProvider({ children }) {
     });
   };
 
-  const [loggedIn, setLoggedIn] = useState(
-    () =>
-      localStorage.getItem('sangam-session') === 'active' ||
-      sessionStorage.getItem('sangam-session') === 'active'
-  );
-  const [currentUser, setCurrentUser] = useState(() => {
+  const [loggedIn, setLoggedIn] = useState(() => {
     try {
-      const saved =
-        localStorage.getItem('sangam-user') ||
-        sessionStorage.getItem('sangam-user');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        return {
-          ...DEFAULT_USER,
-          ...parsed,
-          laboratory: {
-            ...DEFAULT_USER.laboratory,
-            ...(parsed.laboratory || {}),
-          },
-        };
-      }
-    } catch {}
-    return DEFAULT_USER;
+      const hasSession =
+        sessionStorage.getItem('sangam-session') === 'active';
+      const hasToken = Boolean(sessionStorage.getItem('sangam-token'));
+      return hasSession && hasToken;
+    } catch {
+      return false;
+    }
   });
+  const [currentUser, setCurrentUser] = useState(null);
   const [labProfile, setLabProfile] = useState(DEFAULT_LAB_PROFILE);
   const [testGroups, setTestGroups] = useState([]);
-
-  // Ensure no test groups are read/stored in localStorage
-  useEffect(() => {
-    try {
-      localStorage.removeItem('sangam-test-groups');
-    } catch {}
-  }, []);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -200,7 +174,7 @@ export function AppProvider({ children }) {
         });
       }
 
-      if (Array.isArray(fetchedGroups) && fetchedGroups.length) {
+      if (Array.isArray(fetchedGroups)) {
         const processedGroups = fetchedGroups.map((g, idx) => ({
           id: g.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
           backendId: g._id,
@@ -277,9 +251,6 @@ export function AppProvider({ children }) {
             );
             changed = true;
           }
-          if (changed) {
-            persistState(next);
-          }
           return next;
         });
       }
@@ -307,7 +278,6 @@ export function AppProvider({ children }) {
   const save = (next) => {
     const updated = normalise(typeof next === 'function' ? next(data) : next);
     setData(updated);
-    persistState(updated);
   };
 
   const syncWithBackend = async () => {
@@ -335,13 +305,10 @@ export function AppProvider({ children }) {
           ...prev,
           ...fetchedMe,
           laboratory: {
-            ...prev.laboratory,
+            ...(prev?.laboratory || {}),
             ...(fetchedMe.laboratory || {}),
           },
         }));
-        try {
-          sessionStorage.setItem('sangam-user', JSON.stringify(fetchedMe));
-        } catch {}
       }
 
       if (fetchedLab) {
@@ -402,7 +369,7 @@ export function AppProvider({ children }) {
         let changed = false;
         const next = { ...current };
 
-        if (Array.isArray(fetchedPatients) && fetchedPatients.length) {
+        if (Array.isArray(fetchedPatients)) {
           next.patients = fetchedPatients.map((p) => ({
             id: p.patientNumber || p._id,
             backendId: p._id,
@@ -435,7 +402,7 @@ export function AppProvider({ children }) {
           changed = true;
         }
 
-        if (Array.isArray(fetchedReports) && fetchedReports.length) {
+        if (Array.isArray(fetchedReports)) {
           next.reports = fetchedReports.map((r) => {
             const existingLocal = (current.reports || []).find(
               (lr) =>
@@ -518,7 +485,7 @@ export function AppProvider({ children }) {
           changed = true;
         }
 
-        if (Array.isArray(fetchedDoctors) && fetchedDoctors.length) {
+        if (Array.isArray(fetchedDoctors)) {
           next.doctors = mergeDoctors(
             fetchedDoctors.map((d) => ({
               id: d._id,
@@ -549,10 +516,7 @@ export function AppProvider({ children }) {
           }))
         );
 
-        if (
-          groupTests.length ||
-          (Array.isArray(fetchedTests) && fetchedTests.length)
-        ) {
+        if (Array.isArray(fetchedTests)) {
           next.tests = mergeCatalogue([
             ...(Array.isArray(fetchedTests)
               ? fetchedTests.map((t) => ({
@@ -575,9 +539,6 @@ export function AppProvider({ children }) {
           changed = true;
         }
 
-        if (changed) {
-          persistState(next);
-        }
         return next;
       });
     } catch {
@@ -607,17 +568,6 @@ export function AppProvider({ children }) {
       syncWithBackend();
     }
   }, [view, loggedIn]);
-
-  useEffect(() => {
-    const syncStorage = (event) => {
-      if (event.key !== STORAGE_KEY || !event.newValue) return;
-      try {
-        setData(normalise(JSON.parse(event.newValue)));
-      } catch {}
-    };
-    window.addEventListener('storage', syncStorage);
-    return () => window.removeEventListener('storage', syncStorage);
-  }, []);
 
   // Computed state
   const selected = data.reports.find((report) => report.id === selectedId);
@@ -694,11 +644,14 @@ export function AppProvider({ children }) {
             resolvedTests.push({
               id: String(match.id || match._id),
               name: match.name,
+              code: match.code || '',
               category: group.name,
               categoryId: group.backendId || group._id,
               unit: match.unit || match.parameters?.[0]?.unit || '',
               range: match.referenceRange || match.parameters?.[0]?.referenceRange || '',
               rate,
+              testType: match.testType || 'single_parameter',
+              parameters: Array.isArray(match.parameters) ? match.parameters : [],
             });
           }
         }
@@ -740,11 +693,14 @@ export function AppProvider({ children }) {
             resolvedTests.push({
               id: String(matchedTest._id || matchedTest.id || name),
               name: matchedTest.name || name,
+              code: matchedTest.code || '',
               category: group.name,
               categoryId: group.backendId || group._id,
               unit,
               range,
               rate,
+              testType: matchedTest.testType || 'single_parameter',
+              parameters: Array.isArray(matchedTest.parameters) ? matchedTest.parameters : [],
             });
             found = true;
             break;
@@ -787,6 +743,36 @@ export function AppProvider({ children }) {
       groups: genuinePanelIds,
     };
   };
+
+  // A profile is billed once, but every one of its configured components is a
+  // separately reportable result row. Keeping this expansion in the context
+  // makes the registration and test-booking paths behave identically.
+  const makeResultRows = (tests) =>
+    tests.flatMap((test) => {
+      const parameters = Array.isArray(test.parameters) ? test.parameters : [];
+      if (!parameters.length) return [{ ...test, value: '' }];
+      const profileLabel = test.code ? `${test.code} - ${test.name}` : test.name;
+      return parameters.flatMap((parameter, index) => {
+        const children = parameter.children || [];
+        return (children.length ? children : [parameter]).map((result, childIndex) => ({
+        id: `${test.id || test.name}-parameter-${parameter._id || index + 1}-${result._id || childIndex + 1}`,
+        reportItemId: `local-${test.id || test.name}-${parameter._id || index + 1}-${result._id || childIndex + 1}`,
+        name: result.name,
+        parentPanelName: profileLabel,
+        parentTestName: children.length ? parameter.name : '',
+        profileCode: test.code || '',
+        category: test.category,
+        unit: result.unit || '',
+        range: result.referenceRange || result.range || '',
+        referenceRange: result.referenceRange || result.range || '',
+        inputType: result.inputType || 'numeric',
+        alertable: result.alertable !== false,
+        rate: 0,
+        value: result.defaultResult || '',
+        remark: '',
+      }));
+      });
+    });
 
   const registerPatient = async (event) => {
     event.preventDefault();
@@ -885,6 +871,8 @@ export function AppProvider({ children }) {
       address,
     };
 
+    const reportRows = makeResultRows(chosen.tests);
+
     const report = createdReport
       ? {
           id: createdReport._id,
@@ -944,7 +932,7 @@ export function AppProvider({ children }) {
             rateSnapshot: Number(t.rate || (t.name?.toLowerCase() === 'hemoglobin' ? 500 : 0)),
             testType: t.testType || 'investigation',
           })),
-          tests: chosen.tests.map((test) => ({ ...test, value: '' })),
+          tests: reportRows,
         }
       : null;
 
@@ -1159,23 +1147,33 @@ export function AppProvider({ children }) {
 
     const targetId =
       report.backendId || (report.id?.length === 24 ? report.id : null);
-    if (targetId) {
-      try {
-        const resultsPayload = tests.map((t) => ({
-          reportItemId: t.reportItemId,
-          testName: t.name,
-          value: t.value,
-          unit: t.unit,
-          referenceRange: t.range,
-          remark: t.remark,
-        }));
-        await api.finalizeReport(targetId, {
-          items: resultsPayload,
-          reportedOn: customReportedOn,
-        });
-      } catch (err) {
-        console.warn('Backend finalise error:', err);
-      }
+    if (!targetId) {
+      setNotice({
+        message: 'This report is not linked to the server. Refresh the booking and try again.',
+        type: 'error',
+      });
+      return;
+    }
+
+    try {
+      const resultsPayload = tests.map((t) => ({
+        reportItemId: t.reportItemId,
+        testName: t.name,
+        value: t.value,
+        unit: t.unit,
+        referenceRange: t.range,
+        remark: t.remark,
+      }));
+      await api.finalizeReport(targetId, {
+        items: resultsPayload,
+        reportedOn: customReportedOn,
+      });
+    } catch (err) {
+      setNotice({
+        message: err.message || 'Unable to finalise the report. No changes were saved.',
+        type: 'error',
+      });
+      return;
     }
 
     const updated = {
@@ -1385,6 +1383,7 @@ export function AppProvider({ children }) {
     const collectedOn =
       String(form.get('collectedOn') || registeredOn).trim() || registeredOn;
     const reportedOn = String(form.get('reportedOn') || '').trim();
+    const reportRows = makeResultRows(chosen.tests);
 
     let backendReport = null;
     let apiMsg = '';
@@ -1515,7 +1514,7 @@ export function AppProvider({ children }) {
             rateSnapshot: Number(t.rate || (t.name?.toLowerCase() === 'hemoglobin' ? 500 : 0)),
             testType: t.testType || 'investigation',
           })),
-          tests: chosen.tests.map((test) => ({ ...test, value: '' })),
+          tests: reportRows,
         };
 
     const updatedPatients = data.patients.map((p) => {
@@ -1892,7 +1891,6 @@ export function AppProvider({ children }) {
       setLoggedIn(false);
       sessionStorage.removeItem('sangam-session');
       sessionStorage.removeItem('sangam-token');
-      sessionStorage.removeItem('sangam-user');
       setLoginError(err.message || 'Invalid username or password');
     } finally {
       setAuthLoading(false);
@@ -2016,9 +2014,8 @@ export function AppProvider({ children }) {
     } finally {
       // Patients, reports and the catalogue live in this browser, so sign-out
       // only ends the session and never clears stored records.
-      ['sangam-session', 'sangam-token', 'sangam-user'].forEach((key) => {
+      ['sangam-session', 'sangam-token'].forEach((key) => {
         try {
-          localStorage.removeItem(key);
           sessionStorage.removeItem(key);
         } catch (_) {}
       });

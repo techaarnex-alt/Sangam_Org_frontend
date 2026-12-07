@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../api';
-import CategoryNav, { REQUIRED_CATEGORIES } from './CategoryNav';
+import CategoryNav from './CategoryNav';
 import CatalogueTable from './CatalogueTable';
 import TestView from './TestView';
 import TestEdit from './TestEdit';
@@ -235,9 +235,7 @@ export default function TestCatalogue() {
       <header className="page-head catalogue-page-head">
         <div>
           <span className="eyebrow">TEST CATALOGUE</span>
-          <p className="page-head-subtext">
-            LabSmart-style nested test catalogue management with 3-level ordering, parameters &amp; rates.
-          </p>
+          
         </div>
         <div className="catalogue-page-head-actions">
           {printCatalogue && (
@@ -295,7 +293,7 @@ export default function TestCatalogue() {
             onMoveUp={(index) => handleMoveTest(index, -1)}
             onMoveDown={(index) => handleMoveTest(index, 1)}
             onAddNewTest={() =>
-              navigateTo(`/test-catalogue/${encodeURIComponent(route.category === 'All' ? 'Haematology' : route.category)}/new`)
+              navigateTo(`/test-catalogue/${encodeURIComponent(route.category === 'All' ? (categoriesData.categories[0]?.name || '') : route.category)}/new`)
             }
           />
         </section>

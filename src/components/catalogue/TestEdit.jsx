@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { parameterDragHandle, parameterDropHandlers, reorderParameters } from './parameterOrder';
 import { api } from '../../api';
-import { REQUIRED_CATEGORIES } from './CategoryNav';
 import {
   LuArrowLeft,
   LuSave,
@@ -25,7 +25,7 @@ export default function TestEdit({
     name: '',
     shortName: '',
     code: '',
-    category: category && category !== 'All' ? category : 'Haematology',
+    category: category && category !== 'All' ? category : '',
     testType: 'single_parameter',
     unit: '',
     inputType: 'numeric',
@@ -45,6 +45,7 @@ export default function TestEdit({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [availableTests, setAvailableTests] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [showAddParamModal, setShowAddParamModal] = useState(false);
   const [newParamForm, setNewParamForm] = useState({
     name: '',
@@ -56,6 +57,12 @@ export default function TestEdit({
     defaultResult: '',
     optional: false,
   });
+
+  useEffect(() => {
+    api.getCatalogueCategories()
+      .then((data) => setCategories((data?.categories || []).map((item) => item.name).filter(Boolean)))
+      .catch(() => setCategories([]));
+  }, []);
 
   // Load test details if editing
   useEffect(() => {
@@ -111,9 +118,16 @@ export default function TestEdit({
   };
 
   // Reorder parameter in list
+  const dragParam = (from, to) =>
+    setFormData((prev) => ({
+      ...prev,
+      parameters: reorderParameters(prev.parameters, from, to),
+    }));
+
   const moveParam = (index, direction) => {
     const nextParams = [...formData.parameters];
     const targetIndex = index + direction;
+    if (!nextParams[index]) return;
     if (targetIndex < 0 || targetIndex >= nextParams.length) return;
 
     const temp = nextParams[index];
@@ -319,7 +333,7 @@ export default function TestEdit({
                 value={formData.category}
                 onChange={(e) => handleChange('category', e.target.value)}
               >
-                {REQUIRED_CATEGORIES.filter((c) => c !== 'All').map((cat) => (
+                {[...new Set([...categories, formData.category].filter(Boolean))].map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
                   </option>
@@ -501,9 +515,10 @@ export default function TestEdit({
                 </thead>
                 <tbody>
                   {formData.parameters.map((param, pIdx) => (
-                    <tr key={param.id || param._id || pIdx}>
+                    <tr key={param.id || param._id || pIdx} {...parameterDropHandlers(pIdx, dragParam, saving)}>
                       <td>
                         <div className="reorder-mini-group">
+                          <span {...parameterDragHandle(pIdx, saving)}><LuGripVertical /></span>
                           <span className="order-number">#{pIdx + 1}</span>
                           <button
                             type="button"
@@ -625,6 +640,31 @@ export default function TestEdit({
               <p>No parameters added yet. Click "+ Add Parameter" to link or create parameters.</p>
             </div>
           )}
+          {formData.parameters.map((param, parentIndex) => (
+            <details key={param._id || parentIndex} className="mt-4">
+              <summary>Subtests for {param.name || `component ${parentIndex + 1}`} ({(param.children || []).length})</summary>
+              <p className="subtext">When subtests are defined, result entry uses these fields for this component.</p>
+              {(param.children || []).map((child, childIndex) => {
+                const updateChild = (field, value) => setFormData((prev) => ({
+                  ...prev,
+                  parameters: prev.parameters.map((item, index) => index !== parentIndex ? item : {
+                    ...item,
+                    children: item.children.map((entry, childPos) => childPos === childIndex ? { ...entry, [field]: value } : entry),
+                  }),
+                }));
+                return (
+                  <div className="form-row-2 mt-2" key={child._id || childIndex}>
+                    <label className="form-field"><span className="field-label">Subtest name</span><input required value={child.name || ''} onChange={(e) => updateChild('name', e.target.value)} /></label>
+                    <label className="form-field"><span className="field-label">Unit</span><input value={child.unit || ''} onChange={(e) => updateChild('unit', e.target.value)} /></label>
+                    <label className="form-field"><span className="field-label">Reference range</span><input value={child.referenceRange || ''} onChange={(e) => updateChild('referenceRange', e.target.value)} /></label>
+                    <label className="form-field"><span className="field-label">Input type</span><select value={child.inputType || 'text'} onChange={(e) => updateChild('inputType', e.target.value)}><option value="numeric">Numeric</option><option value="text">Text</option><option value="qualitative">Qualitative</option><option value="multiline">Narrative</option></select></label>
+                    <button type="button" className="cat-action-btn delete small" onClick={() => setFormData((prev) => ({ ...prev, parameters: prev.parameters.map((item, index) => index === parentIndex ? { ...item, children: item.children.filter((_, childPos) => childPos !== childIndex) } : item) }))}>Remove subtest</button>
+                  </div>
+                );
+              })}
+              <button type="button" className="cat-btn-secondary mt-2" onClick={() => setFormData((prev) => ({ ...prev, parameters: prev.parameters.map((item, index) => index === parentIndex ? { ...item, children: [...(item.children || []), { _id: crypto.randomUUID(), name: '', unit: '', referenceRange: '', inputType: 'text' }] } : item) }))}><LuPlus /> Add subtest</button>
+            </details>
+          ))}
         </div>
 
         {/* Footer actions */}

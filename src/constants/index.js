@@ -1,10 +1,9 @@
-import { SANGAM_TESTS, SANGAM_PANELS } from '../data/sangamCatalogue';
-
 export const STORAGE_KEY = 'sangam-pathology-workflow-v1';
 export const CATALOGUE_STORAGE_KEY = 'sangam-test-catalogue-v1';
 export const CREDENTIALS_STORAGE_KEY = 'sangam-credentials-v1';
 export const LEGACY_STORAGE_KEY = 'sangamRkWorkflow';
-export const CATALOGUE_VERSION = 3;
+// Version 11 adds result-entry fields for common multi-part investigations.
+export const CATALOGUE_VERSION = 11;
 
 export const ID_PREFIX = 'SD';
 export const REPORT_PREFIX = 'SD-R';
@@ -55,32 +54,6 @@ export const DEFAULT_USER = {
 };
 
 export const DEFAULT_DOCTORS = [];
-export const TESTS = SANGAM_TESTS;
-
-// Booking groups: each panel (LFT, KFT, ...) first, then every catalogue category.
-export const GROUP_CATEGORIES = {};
-
-const slug = (text) => String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-');
-const panelGroups = SANGAM_PANELS.map((panel, index) => ({
-  id: slug(panel.name),
-  name: panel.name,
-  order: index + 1,
-  category: panel.category,
-  tests: panel.components,
-}));
-const categoryNames = [];
-SANGAM_TESTS.forEach((test) => {
-  if (test.category && !categoryNames.includes(test.category)) categoryNames.push(test.category);
-});
-const categoryGroups = categoryNames.map((name, index) => ({
-  id: slug(name),
-  name,
-  order: panelGroups.length + index + 1,
-  category: name,
-  tests: SANGAM_TESTS.filter((test) => test.category === name).map((test) => test.name),
-}));
-export const TEST_GROUPS = [...panelGroups, ...categoryGroups];
-export const CATALOGUE_CATEGORIES = categoryNames;
 
 export const DEFAULT_LAB_PROFILE = {
   name: LAB_NAME,

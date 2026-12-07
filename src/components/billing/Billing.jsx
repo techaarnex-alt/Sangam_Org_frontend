@@ -3,6 +3,8 @@ import { useApp } from '../../context/AppContext';
 import { patientName } from '../../utils/helpers';
 import './Billing.css';
 
+const BILLS_PER_PAGE = 10;
+
 export default function Billing({
   reports: propReports,
   patients: propPatients,
@@ -15,6 +17,8 @@ export default function Billing({
   const onCollect = propOnCollect || app.collectPayment;
   const onInvoice = propOnInvoice || app.openInvoice;
 
+  const [registerSearch, setRegisterSearch] = useState('');
+  const [registerPage, setRegisterPage] = useState(1);
   const [selectedReportId, setSelectedReportId] = useState(() => {
     if (!reports.length) return '';
     const pending = reports.find((r) => {
@@ -168,6 +172,18 @@ export default function Billing({
     const paidNum = Number(r.paid || 0);
     return Math.max(0, feeNum - discNum - paidNum) === 0;
   });
+
+  const patientsById = new Map(patients.map((patient) => [patient.id, patient]));
+  const registerQuery = registerSearch.trim().toLowerCase();
+  const matchingBills = reports.filter((report) => {
+    const patient = patientsById.get(report.patientId);
+    return [report.number, patient ? patientName(patient) : '', patient?.patientNumber || report.patientId, patient?.mobile]
+      .some((field) => String(field ?? '').toLowerCase().includes(registerQuery));
+  });
+  const registerPageCount = Math.max(1, Math.ceil(matchingBills.length / BILLS_PER_PAGE));
+  const currentRegisterPage = Math.min(registerPage, registerPageCount);
+  const registerStart = (currentRegisterPage - 1) * BILLS_PER_PAGE;
+  const visibleBills = matchingBills.slice(registerStart, registerStart + BILLS_PER_PAGE);
 
   const filteredPending = pendingReports.filter(filterMatch);
   const filteredSettled = settledReports.filter(filterMatch);
@@ -522,8 +538,21 @@ export default function Billing({
               view full Tax Invoice.
             </p>
           </div>
-          <span className="directory-count">{reports.length} bills</span>
+          <span className="directory-count">{matchingBills.length} bills</span>
         </header>
+
+        <label className="billing-register-search">
+          <span>Search bills</span>
+          <input
+            type="search"
+            placeholder="Patient name, ID, mobile or report number"
+            value={registerSearch}
+            onChange={(event) => {
+              setRegisterSearch(event.target.value);
+              setRegisterPage(1);
+            }}
+          />
+        </label>
 
         <div className="table-scroll">
           <table className="app-table billing-table">
@@ -540,8 +569,8 @@ export default function Billing({
               </tr>
             </thead>
             <tbody>
-              {reports.length ? (
-                reports.map((report) => {
+              {visibleBills.length ? (
+                visibleBills.map((report) => {
                   const feeNum = Number(report.fee || 0);
                   const discNum = Number(report.discount || 0);
                   const paidNum = Number(report.paid || 0);
@@ -615,14 +644,36 @@ export default function Billing({
               ) : (
                 <tr>
                   <td colSpan="8" className="empty">
-                    No billing records yet. Book tests for a patient to create a
-                    bill.
+                    {registerQuery
+                      ? 'No bills match your search.'
+                      : 'No billing records yet. Book tests for a patient to create a bill.'}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
+
+        {matchingBills.length > 0 && (
+          <nav className="billing-register-pagination" aria-label="Collection register pagination">
+            <div className="billing-register-page-controls">
+              <button type="button" disabled={currentRegisterPage === 1}
+                onClick={() => setRegisterPage(currentRegisterPage - 1)}>
+                <span aria-hidden="true">‹</span> Previous
+              </button>
+              <span className="billing-register-page-number" aria-live="polite">
+                Page {currentRegisterPage} of {registerPageCount}
+              </span>
+              <button type="button" disabled={currentRegisterPage === registerPageCount}
+                onClick={() => setRegisterPage(currentRegisterPage + 1)}>
+                Next <span aria-hidden="true">›</span>
+              </button>
+            </div>
+            <div className="billing-register-page-summary">
+              Showing <b>{registerStart + 1}–{registerStart + visibleBills.length}</b> of <b>{matchingBills.length}</b> bills
+            </div>
+          </nav>
+        )}
       </section>
     </div>
   );

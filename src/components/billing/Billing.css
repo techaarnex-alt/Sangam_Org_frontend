@@ -393,3 +393,19 @@
   font-size: 12px;
   font-weight: 600;
 }
+
+.billing-register-search { display: grid; gap: 6px; width: min(100%, 360px); margin-bottom: 16px; }
+.billing-register-pagination { display: grid; justify-items: center; gap: 9px; padding: 18px 0 4px; text-align: center; }
+.billing-register-page-controls {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center; gap: 4px; max-width: 100%; padding: 3px;
+  border: 1px solid #ecddc3; border-radius: 10px; background: #fffaf0;
+}
+.billing-register-page-controls button {
+  padding: 6px 8px; border: 1px solid transparent; border-radius: 7px; background: #fff;
+  color: #a3303f; box-shadow: none; font-size: 12px; font-weight: 650; white-space: nowrap;
+}
+.billing-register-page-controls button:hover:not(:disabled) { border-color: #ecddc3; background: #fff6e0; }
+.billing-register-page-controls button:disabled { background: transparent; color: #947f5b; }
+.billing-register-page-number { padding: 0 5px; color: #7b5d2a; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.billing-register-page-summary { color: #947f5b; font-size: 12px; }

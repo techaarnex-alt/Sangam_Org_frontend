@@ -1,8 +1,6 @@
 import React from 'react';
 import { LuSlidersHorizontal } from 'react-icons/lu';
-import { CATALOGUE_CATEGORIES } from '../../constants';
-
-export const REQUIRED_CATEGORIES = ['All', ...CATALOGUE_CATEGORIES];
+import TestCategoryIcon from '../common/TestCategoryIcon';
 
 export default function CategoryNav({
   categories = [],
@@ -19,12 +17,13 @@ export default function CategoryNav({
     });
     return map;
   }, [categories]);
+  const categoryNames = ['All', ...categories.map((category) => category.name).filter(Boolean)];
 
   return (
     <div className="catalogue-category-nav-wrapper">
       <div className="catalogue-category-bar" role="tablist" aria-label="Test categories navigation">
         <div className="catalogue-category-scroll">
-          {REQUIRED_CATEGORIES.map((catName) => {
+          {categoryNames.map((catName) => {
             const isActive = selectedCategory === catName;
             const catData = categoryMap[catName];
 
@@ -51,6 +50,7 @@ export default function CategoryNav({
                   aria-selected={isActive}
                   title={title}
                 >
+                  <TestCategoryIcon category={catName} className="category-nav-icon" />
                   <span className="category-nav-label">{catName}</span>
                   <span className={`category-nav-badge ${isActive ? 'active' : ''}`}>
                     {testCount}

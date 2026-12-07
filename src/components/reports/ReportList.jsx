@@ -19,7 +19,14 @@ function allInvestigations(tests = []) {
     .join(', ');
 }
 
-export default function ReportList({ reports, patients, onOpen, onResults, onEdit }) {
+export default function ReportList({
+  reports,
+  patients,
+  onOpen,
+  onResults,
+  onEdit,
+  emptyMessage = 'No reports created yet.',
+}) {
   return (
     <div className="table-scroll">
       <table className="app-table">
@@ -105,7 +112,7 @@ export default function ReportList({ reports, patients, onOpen, onResults, onEdi
           ) : (
             <tr>
               <td colSpan="6" className="empty">
-                No reports created yet.
+                {emptyMessage}
               </td>
             </tr>
           )}

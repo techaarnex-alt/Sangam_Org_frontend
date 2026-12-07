@@ -95,10 +95,6 @@ export default function Profile() {
         if (setCurrentUser) {
           setCurrentUser(updatedUser);
         }
-        try {
-          sessionStorage.setItem('sangam-user', JSON.stringify(updatedUser));
-        } catch {}
-
         if (res.laboratory && setLabProfile) {
           setLabProfile((prev) => ({
             ...prev,

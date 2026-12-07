@@ -1,21 +1,14 @@
 import {
-  STORAGE_KEY,
-  LEGACY_STORAGE_KEY,
   CATALOGUE_VERSION,
-  TEST_GROUPS,
-  GROUP_CATEGORIES,
-  ID_PREFIX,
-  REPORT_PREFIX,
 } from '../constants';
-import { catalogueStore } from '../services/catalogueStore';
 
 export const testKey = (name) =>
   String(name).trim().toLowerCase().replace(/[^a-z0-9]/g, '');
 
-export const categoryForTest = (name, testGroups = TEST_GROUPS) => {
-  const groups = Array.isArray(testGroups) && testGroups.length ? testGroups : TEST_GROUPS;
+export const categoryForTest = (name, testGroups = []) => {
+  const groups = Array.isArray(testGroups) ? testGroups : [];
   const group = groups.find((item) => (item.tests || []).includes(name));
-  return GROUP_CATEGORIES[group?.id] || 'General';
+  return group?.category || 'General';
 };
 
 export const catalogueDetails = (test) => ({
@@ -237,110 +230,14 @@ export const normalise = (value = {}) => ({
   doctors: mergeDoctors(
     Array.isArray(value.doctors) ? value.doctors : []
   ),
-  // The catalogue is owned by the Test Catalogue module (catalogueStore), so
-  // edits there flow straight into booking and result entry.
-  tests: mergeCatalogue(catalogueStore.flatTests()),
+  // Catalogue data comes only from the backend API.
+  tests: mergeCatalogue(Array.isArray(value.tests) ? value.tests : []),
 });
 
-// Records are saved without the (large) catalogue copy.
-export const persistState = (state) => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, tests: [] }));
-  } catch (err) {
-    console.warn('Unable to save records', err);
-  }
-};
-
-const titleCase = (value) =>
-  String(value || '').replace(/^./, (c) => c.toUpperCase());
-
-// One-time import of records created by the previous Sangam app
-// (browser key `sangamRkWorkflow`) so no patient or report is lost.
-const importLegacyRecords = () => {
-  try {
-    const legacy = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) || 'null');
-    if (!legacy || typeof legacy !== 'object') return null;
-    const flat = catalogueStore.flatTests();
-    const lookup = (name) =>
-      flat.find((t) => testKey(t.name) === testKey(name)) || {};
-    const patients = (legacy.patients || []).map((p) => ({
-      id: p.id,
-      title: '',
-      name: p.name,
-      age: Number(p.age) || p.age,
-      ageUnit: titleCase(p.ageUnit || 'years'),
-      gender: p.gender || 'Male',
-      mobile: p.mobile || '',
-      email: '',
-      address: p.address || '',
-      reference: p.reference || 'Self',
-      doctorId: '',
-      sampleType: 'Blood',
-      registeredOn: p.createdOn || date(),
-      collectedOn: p.createdOn || date(),
-    }));
-    const reports = (legacy.reports || []).map((r, index) => {
-      const results = r.results || {};
-      const tests = (r.tests || []).map((name, i) => {
-        const found = lookup(name);
-        const key = Object.keys(results).find((k) => testKey(k) === testKey(name));
-        const saved = (key && results[key]) || {};
-        return {
-          name,
-          category: found.category || '',
-          unit: saved.units || found.unit || '',
-          range: saved.range || found.referenceRange || '',
-          value: saved.value || '',
-          remark: '',
-          rate: Number(Array.isArray(r.testRates) ? r.testRates[i] : found.rate) || 0,
-        };
-      });
-      return {
-        id: r.id || `legacy-report-${index}`,
-        number: r.reportNo || `${REPORT_PREFIX}-${String(index + 1).padStart(4, '0')}`,
-        patientId: r.patientId,
-        sampleType: r.specimen || 'Blood',
-        registeredOn: r.createdOn || date(),
-        collectedOn: r.createdOn || date(),
-        createdOn: r.createdOn || date(),
-        reportedOn: r.reportedOn || '',
-        status: r.status === 'Final' ? 'Final' : 'Draft',
-        fee: Number(r.fee || 0),
-        discount: Number(r.discount || 0),
-        paid: Number(r.paid || 0),
-        paymentMethod: r.payMode || 'Cash',
-        notes: r.notes || '',
-        testGroups: [],
-        tests,
-        bookedServices: tests.map((t) => ({
-          name: t.name,
-          rateSnapshot: t.rate,
-          testType: 'investigation',
-        })),
-      };
-    });
-    if (!patients.length && !reports.length && !(legacy.doctors || []).length) return null;
-    return { patients, reports, doctors: legacy.doctors || [] };
-  } catch {
-    return null;
-  }
-};
-
-export const load = () => {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) return normalise(JSON.parse(saved));
-    const imported = importLegacyRecords();
-    if (imported) {
-      const state = normalise(imported);
-      persistState(state);
-      return state;
-    }
-    return normalise();
-  } catch {
-    return normalise();
-  }
-};
+// Clinical data is intentionally never persisted in the browser. The API is
+// the sole source of truth; this helper exists only for empty initial state.
+export const load = () => normalise();
+export const persistState = () => {};
 
 export const printDocument = (name) => {
   const originalTitle = document.title;

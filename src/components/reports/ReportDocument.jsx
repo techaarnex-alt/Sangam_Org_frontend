@@ -1,5 +1,4 @@
-import React from 'react';
-import { TEST_GROUPS as FALLBACK_TEST_GROUPS } from '../../constants';
+import React, { useLayoutEffect, useRef } from 'react';
 import {
   testKey,
   categoryForTest,
@@ -12,6 +11,26 @@ import './ReportDocument.css';
 
 // Rows per printed page - same as the existing Sangam report.
 const PAGE_SIZE = 7;
+
+// Fit complete text on a single line without spilling into the next column.
+function FitLine({ children, className = '' }) {
+  const box = useRef(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = box.current;
+      if (!el || !el.firstElementChild) return;
+      const text = el.firstElementChild;
+      text.style.transform = 'none';
+      const scale = Math.min(1, el.clientWidth / (text.scrollWidth || 1));
+      text.style.transform = `scaleX(${scale})`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    if (box.current) observer.observe(box.current);
+    return () => observer.disconnect();
+  }, [children]);
+  return <span ref={box} className={`report-fit-line ${className}`}><span>{children}</span></span>;
+}
 
 // HIGH / LOW flag for a result value against its reference range.
 const statusFor = (value, range) => {
@@ -53,7 +72,7 @@ const resultClass = (test) => {
 export default function ReportDocument({
   report,
   patient,
-  testGroups = FALLBACK_TEST_GROUPS,
+  testGroups = [],
   labProfile = {},
   withoutLetterhead = false,
   pdfExport = false,
@@ -64,7 +83,7 @@ export default function ReportDocument({
   const groupsList =
     Array.isArray(testGroups) && testGroups.length
       ? testGroups
-      : FALLBACK_TEST_GROUPS;
+      : [];
 
   // Preserve a custom saved sequence if present; otherwise follow catalogue order.
   const effectiveRows = report.hasCustomItemOrder
@@ -101,13 +120,23 @@ export default function ReportDocument({
 
   const pages = [];
   sections.forEach(({ department, tests }) => {
-    for (let i = 0; i < tests.length; i += PAGE_SIZE) {
+    for (let i = 0; i < tests.length;) {
+      let end = i;
+      let used = 0;
+      while (end < tests.length && end - i < PAGE_SIZE) {
+        const test = tests[end];
+        const lines = Math.max(1, Math.ceil(String(test.name || '').length / 32), Math.ceil(String(test.range || '').length / 40));
+        if (end > i && used + lines > PAGE_SIZE) break;
+        used += lines;
+        end += 1;
+      }
       pages.push({
-        rows: tests.slice(i, i + PAGE_SIZE),
+        rows: tests.slice(i, end),
         title:
           `${department}`.toUpperCase() + (i > 0 ? ' · CONTINUED' : ''),
-        groupEnd: i + PAGE_SIZE >= tests.length,
+        groupEnd: end >= tests.length,
       });
+      i = end;
     }
   });
   if (!pages.length) {
@@ -154,39 +183,37 @@ export default function ReportDocument({
             <section className="rk-patient-box">
               <div>
                 <p>
-                  <strong>Patient ID</strong>: {patient.id}
+                  <strong>Patient ID</strong><FitLine>: {patient.id}</FitLine>
                 </p>
                 <p>
-                  <strong>Patient Name</strong>: {patientName(patient)}
+                  <strong>Patient Name</strong><FitLine>: {patientName(patient)}</FitLine>
                 </p>
                 <p>
-                  <strong>Referred By</strong>: {patient.reference || 'Self'}
+                  <strong>Referred By</strong><FitLine>: {patient.reference || 'Self'}</FitLine>
                 </p>
                 <p>
-                  <strong>Collected By</strong>: {report.collectedBy || 'Self'}
+                  <strong>Collected By</strong><FitLine>: {report.collectedBy || 'Self'}</FitLine>
                 </p>
               </div>
               <div>
                 <p>
-                  <strong>Date of Collection</strong>:{' '}
-                  {report.collectedOn || report.createdOn || date()}
+                  <strong>Date of Collection</strong><FitLine>: {report.collectedOn || report.createdOn || date()}</FitLine>
                 </p>
                 <p>
-                  <strong>Age / Gender</strong>: {ageLine} &nbsp; / &nbsp;
-                  {gender}
+                  <strong>Age / Gender</strong><FitLine>: {ageLine} / {gender}</FitLine>
                 </p>
                 <p>
-                  <strong>Date of Printed</strong>: {date()}
+                  <strong>Date of Printed</strong><FitLine>: {date()}</FitLine>
                 </p>
               </div>
             </section>
             <table className="rk-supplied-table">
               <thead>
                 <tr>
-                  <th>Test Description</th>
-                  <th>Observe Value</th>
-                  <th>Units</th>
-                  <th>Biological Reference Range</th>
+                  <th><FitLine>Test Description</FitLine></th>
+                  <th><FitLine>Observe Value</FitLine></th>
+                  <th><FitLine>Units</FitLine></th>
+                  <th><FitLine>Biological Reference Range</FitLine></th>
                 </tr>
               </thead>
               <tbody>
@@ -198,19 +225,15 @@ export default function ReportDocument({
                 {page.rows.map((test) => (
                   <tr key={test.id || test.name}>
                     <td>
-                      <b className="test-name">
+                      <FitLine className="test-name">
                         {String(test.name || '').toUpperCase()}
-                      </b>
-                      <br />
-                      <span className="rk-method">
-                        {test.method || 'Method / As per laboratory protocol'}
-                      </span>
+                      </FitLine>
                     </td>
                     <td className={resultClass(test)}>
-                      {test.value || '—'}
+                      <FitLine>{test.value || '—'}</FitLine>
                     </td>
-                    <td>{test.unit}</td>
-                    <td>{test.range}</td>
+                    <td><FitLine>{test.unit}</FitLine></td>
+                    <td><FitLine>{test.range}</FitLine></td>
                   </tr>
                 ))}
               </tbody>
@@ -241,7 +264,6 @@ export default function ReportDocument({
                 <b>Pathologist</b>
                 <strong>{signatoryName}</strong>
                 <span>{signatoryQualification}</span>
-                <small>Computer-generated report · Authorised signatory</small>
               </div>
             </footer>
             {page.groupEnd && <div className="rk-end">End of Report</div>}

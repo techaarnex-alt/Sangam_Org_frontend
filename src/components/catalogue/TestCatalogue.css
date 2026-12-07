@@ -1490,3 +1490,9 @@ button.category-nav-tab.active .category-nav-subbadge {
 .font-semibold { font-weight: 600; }
 .text-success { color: #16a34a; }
 .text-muted { color: #947f5b; }
+
+.category-nav-tab .category-nav-icon { flex: 0 0 auto; }
+
+.reorder-mini-group { display: flex; align-items: center; gap: 4px; }
+.parameter-drag-handle { display: inline-flex; cursor: grab; }
+.parameter-drag-handle:active { cursor: grabbing; }

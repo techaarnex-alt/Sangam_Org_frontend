@@ -7,34 +7,40 @@ branded for **New Sangam Diagnostic Centre** with a Gold & Crimson theme taken f
 ## Run
 
 ```bash
+# Terminal 1
+cd ../sangam-pathology-backend/sangam-pathology-backend
+npm start
+
+# Terminal 2
+cd ../../sangam-pathology-frontend
 npm install
 npm run dev        # http://localhost:5173
 npm run build      # production build in dist/
 ```
 
-## Login (unchanged)
+The frontend calls `http://localhost:5000/api/v1` by default. For a deployed
+backend, copy `.env.example` to `.env` and set `VITE_API_URL` to its full API
+v1 URL before starting Vite.
 
-| Username | Password    |
-|----------|-------------|
-| admin    | Sangam@2026 |
+## Login
 
-(`newsangam072@gmail.com` also works as the username.) Change the password from *System Settings*.
+Use a staff account configured in the backend database. Authentication, password
+resets, and profile updates are handled by the API.
 
 ## Data
 
-There is no backend. All records (patients, reports, doctors, billing) and the test catalogue
-(1,159 tests + LFT/KFT/Lipid/Thyroid/CBC/Iron/Electrolyte panels) are stored in this browser's
-localStorage. Records saved by the previous Sangam app (`sangamRkWorkflow`) are imported
-automatically the first time this app opens in the same browser.
-Use the same browser/profile, and do not clear site data, or the records are lost.
+Patients, reports, doctors, billing, laboratory details, test catalogue, result
+configuration, and formulas are read from and saved to the backend API. The browser
+only retains the signed-in session token and UI preferences; it is not the source of
+record data.
 
 ## Structure
 
 ```
 src/
-  api.js                  local data layer (same method names as the backend client)
+  api.js                  authenticated backend API client
   context/AppContext.jsx  all state + workflow handlers
-  services/               catalogueStore (tests/panels), localAuth (login)
+  services/               legacy local migration helpers
   data/sangamCatalogue.js Sangam test list, rates, ranges, panels
   components/             auth, dashboard, patients, booking, results, reports,
                           billing, catalogue, doctors, business, profile, settings, common

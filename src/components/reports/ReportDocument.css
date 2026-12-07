@@ -93,7 +93,7 @@
   margin-bottom: 0;
 }
 
-.sangam-document .rk-patient-box strong {
+.sangam-document .rk-report-paper .rk-patient-box strong {
   color: var(--sd-teal);
   font-size: 10px;
   letter-spacing: 0.06em;
@@ -381,4 +381,75 @@
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+}
+
+/* Report text is rendered at the same readable size in preview and print. */
+.sangam-document .rk-report-paper :is(.rk-patient-box, .rk-patient-box strong, .rk-supplied-table th, .rk-supplied-table td, .rk-supplied-table .test-name, .rk-method, .rk-department, .sangam-interpretation, .rk-end, .sangam-page-signatures, .sangam-page-signatures b, .sangam-page-signatures strong, .sangam-page-signatures span, .sangam-page-signatures small, .sangam-page-number) {
+  font-size: 14px;
+}
+
+.sangam-document .rk-patient-box {
+  grid-template-columns: 1fr 1fr;
+  column-gap: 3mm;
+  line-height: 1.2;
+}
+
+.sangam-document .rk-patient-box p,
+.sangam-document .rk-patient-box > div:last-child p {
+  grid-template-columns: 39mm minmax(0, 1fr);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sangam-document .sangam-incharge-signature { width: 48mm; }
+.sangam-document .sangam-doctor-signature { max-width: 64mm; }
+.sangam-document .sangam-page-signatures { height: 39mm; }
+
+/* Keep the patient labels and values distinct, and reserve the lower page for signatures. */
+.sangam-document .rk-patient-box p,
+.sangam-document .rk-patient-box > div:last-child p {
+  grid-template-columns: 43mm minmax(0, 1fr);
+}
+.sangam-document .rk-report-paper .rk-patient-box strong {
+  font-size: 11px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.sangam-document .rk-supplied-table th:nth-child(1) { width: 35%; }
+.sangam-document .rk-supplied-table th:nth-child(2) { width: 13%; }
+.sangam-document .rk-supplied-table th:nth-child(3) { width: 12%; }
+.sangam-document .rk-supplied-table th:nth-child(4) { width: 40%; }
+.sangam-document .rk-supplied-table td { padding-top: 2.5mm; padding-bottom: 2.5mm; }
+.sangam-document .rk-report-paper .rk-method { font-size: 11px; line-height: 1.25; }
+.sangam-document .rk-end { top: 216mm; left: 66mm; right: auto; width: 78mm; }
+.sangam-document .sangam-page-signatures { top: 225mm; height: 29mm; }
+.sangam-document .sangam-doctor-signature { max-width: 65mm; }
+.sangam-document .sangam-doctor-signature img { width: 40mm; height: 12mm; }
+.sangam-document .rk-report-paper .sangam-doctor-signature small { font-size: 10px; }
+
+.sangam-document .report-fit-line {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+}
+.sangam-document .report-fit-line > span {
+  display: inline-block;
+  max-width: none;
+  white-space: nowrap;
+  transform-origin: left center;
+}
+.sangam-document .rk-patient-box p { align-items: center; }
+.sangam-document .rk-supplied-table th { letter-spacing: 0.02em; }
+.sangam-document .sangam-authorised-label { white-space: nowrap; }
+
+/* Reserve a separate, sufficiently wide column for long patient labels. */
+.sangam-document .rk-patient-box p,
+.sangam-document .rk-patient-box > div:last-child p {
+  grid-template-columns: 49mm minmax(0, 1fr);
+  column-gap: 1mm;
+}
+.sangam-document .rk-report-paper .rk-patient-box strong {
+  font-size: 10px;
+  letter-spacing: 0;
 }
