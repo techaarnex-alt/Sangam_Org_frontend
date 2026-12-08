@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { parameterDragHandle, parameterDropHandlers, reorderParameters } from './parameterOrder';
 import { api } from '../../api';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import {
   LuArrowLeft,
   LuSave,
@@ -42,9 +43,16 @@ export default function TestEdit({
   });
 
   const [loading, setLoading] = useState(!isNew);
+  const initialForm = useRef(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [availableTests, setAvailableTests] = useState([]);
+  const [availableTests, setAvailableTests] = useState(null);
+  const [parameterCategory, setParameterCategory] = useState('');
+  const [parameterSearch, setParameterSearch] = useState('');
+  const [selectedCatalogueId, setSelectedCatalogueId] = useState('');
+  const [parameterOptionsError, setParameterOptionsError] = useState(false);
+  const [parameterOptionsRetry, setParameterOptionsRetry] = useState(0);
+  const debouncedParameterSearch = useDebouncedValue(parameterSearch.trim().toLowerCase(), 200);
   const [categories, setCategories] = useState([]);
   const [showAddParamModal, setShowAddParamModal] = useState(false);
   const [newParamForm, setNewParamForm] = useState({
@@ -71,7 +79,7 @@ export default function TestEdit({
       setError('');
       api.getCatalogueTest(testId)
         .then((data) => {
-          setFormData({
+          const initialValues = {
             ...data,
             name: data.name || '',
             shortName: data.shortName || '',
@@ -90,7 +98,9 @@ export default function TestEdit({
             order: data.order || 1,
             note: data.note || '',
             parameters: Array.isArray(data.parameters) ? data.parameters : [],
-          });
+          };
+          initialForm.current = initialValues;
+          setFormData(initialValues);
           setLoading(false);
         })
         .catch((err) => {
@@ -100,18 +110,37 @@ export default function TestEdit({
     }
   }, [testId, isNew, category]);
 
-  // Load individual tests from `tests` collection for linking
   useEffect(() => {
-    api.getTests({ limit: 500 })
-      .then((res) => {
-        if (Array.isArray(res?.tests)) {
-          setAvailableTests(res.tests);
-        } else if (Array.isArray(res)) {
-          setAvailableTests(res);
-        }
+    if (!showAddParamModal || availableTests !== null) return;
+    let current = true;
+    setParameterOptionsError(false);
+
+    api.getCatalogueTests('All', { limit: 0, parameterOptions: 1 })
+      .then((tests) => {
+        if (current) setAvailableTests(tests);
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => {
+        if (current) setParameterOptionsError(true);
+      });
+
+    return () => { current = false; };
+  }, [showAddParamModal, availableTests, parameterOptionsRetry]);
+
+  const parameterCategories = useMemo(() =>
+    [...new Set([...categories, ...(availableTests || []).map((test) => test.category)].filter(Boolean))],
+  [categories, availableTests]);
+
+  const filteredParameterTests = useMemo(() => (availableTests || []).filter((test) =>
+    (!parameterCategory || test.category === parameterCategory) &&
+    [test.name, test.shortName, test.code].some((value) =>
+      String(value || '').toLowerCase().includes(debouncedParameterSearch)
+    )
+  ), [availableTests, parameterCategory, debouncedParameterSearch]);
+
+  const selectedCatalogueTest = availableTests?.find((test) => test.id === selectedCatalogueId);
+  const selectedOutsideFilter = selectedCatalogueTest && !filteredParameterTests.includes(selectedCatalogueTest);
+  const parameterOptionLabel = (test) =>
+    [test.name, test.shortName, test.code, test.category].filter(Boolean).join(' | ');
 
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -158,16 +187,17 @@ export default function TestEdit({
   // Handle selecting an existing test to auto-populate new parameter
   const handleSelectLinkedTest = (e) => {
     const selectedId = e.target.value;
-    const linked = availableTests.find((t) => String(t._id || t.id) === String(selectedId));
+    setSelectedCatalogueId(selectedId);
+    const linked = availableTests?.find((test) => test.id === selectedId);
 
     if (linked) {
       setNewParamForm((prev) => ({
         ...prev,
-        testId: selectedId,
-        name: prev.name || linked.name || linked.investigation || '',
-        unit: linked.unit || prev.unit,
-        referenceRange: linked.referenceRange || prev.referenceRange,
-        rate: linked.rate !== undefined ? linked.rate : prev.rate,
+        testId: linked.linkedTestId || '',
+        name: prev.name && prev.name !== selectedCatalogueTest?.name ? prev.name : linked.name,
+        unit: linked.unit || '',
+        referenceRange: linked.referenceRange || '',
+        rate: linked.rate ?? 0,
       }));
     } else {
       setNewParamForm((prev) => ({ ...prev, testId: '' }));
@@ -194,6 +224,9 @@ export default function TestEdit({
     }));
 
     // Reset modal
+    setSelectedCatalogueId('');
+    setParameterCategory('');
+    setParameterSearch('');
     setNewParamForm({
       name: '',
       testId: '',
@@ -241,7 +274,20 @@ export default function TestEdit({
       if (isNew) {
         result = await api.createCatalogueTest(payload.category, payload);
       } else {
-        result = await api.updateCatalogueTest(testId, payload);
+        const changes = Object.fromEntries(
+          Object.entries(formData)
+            .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(initialForm.current?.[key]))
+            .map(([key]) => [key, payload[key]])
+        );
+        const originalParameters = initialForm.current?.parameters || [];
+        if (changes.parameters && formData.parameters.length > originalParameters.length &&
+          JSON.stringify(formData.parameters.slice(0, originalParameters.length)) === JSON.stringify(originalParameters)) {
+          changes.appendParameters = changes.parameters.slice(originalParameters.length);
+          delete changes.parameters;
+        }
+        result = Object.keys(changes).length
+          ? await api.updateCatalogueTest(testId, changes)
+          : formData;
       }
 
       setSaving(false);
@@ -694,20 +740,51 @@ export default function TestEdit({
             </div>
 
             <form onSubmit={handleAddParameter} className="cat-modal-form">
+              <div className="form-row-2">
+                <label className="form-field">
+                  <span className="field-label">Test Category</span>
+                  <select value={parameterCategory} onChange={(event) => setParameterCategory(event.target.value)}>
+                    <option value="">All categories</option>
+                    {parameterCategories.map((name) => <option key={name} value={name}>{name}</option>)}
+                  </select>
+                </label>
+                <label className="form-field">
+                  <span className="field-label">Search Catalogue</span>
+                  <input
+                    type="search"
+                    value={parameterSearch}
+                    onChange={(event) => setParameterSearch(event.target.value)}
+                    placeholder="Name, short name, or code"
+                  />
+                </label>
+              </div>
+
               <label className="form-field">
-                <span className="field-label">Link from Existing Tests Collection (Optional)</span>
+                <span className="field-label">Choose a Catalogue Test (Optional)</span>
                 <select
-                  value={newParamForm.testId}
+                  value={selectedCatalogueId}
                   onChange={handleSelectLinkedTest}
+                  disabled={availableTests === null}
                 >
-                  <option value="">-- Choose existing test to copy --</option>
-                  {availableTests.map((t) => (
-                    <option key={t._id || t.id} value={t._id || t.id}>
-                      {t.name || t.investigation} ({t.category || 'General'})
-                    </option>
+                  <option value="">Choose a test or enter a parameter manually</option>
+                  {selectedOutsideFilter && (
+                    <option value={selectedCatalogueId}>{parameterOptionLabel(selectedCatalogueTest)}</option>
+                  )}
+                  {filteredParameterTests.map((test) => (
+                    <option key={test.id} value={test.id}>{parameterOptionLabel(test)}</option>
                   ))}
                 </select>
               </label>
+              {parameterOptionsError ? (
+                <div role="alert">
+                  Could not load catalogue tests.{' '}
+                  <button type="button" onClick={() => setParameterOptionsRetry((retry) => retry + 1)}>Retry</button>
+                </div>
+              ) : availableTests === null ? (
+                <p role="status">Loading catalogue tests...</p>
+              ) : filteredParameterTests.length === 0 && (
+                <p role="status">No catalogue tests match your filters.</p>
+              )}
 
               <label className="form-field">
                 <span className="field-label">

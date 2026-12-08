@@ -6,14 +6,15 @@ import {
   LuPencil,
   LuArrowUp,
   LuArrowDown,
-  LuGripVertical,
   LuPlus,
   LuTrash2,
 } from 'react-icons/lu';
 
 export default function CatalogueTable({
   tests = [],
-  totalTests = 0,
+  tableStart,
+  pagination,
+  error = false,
   category = 'All',
   searchQuery = '',
   onSearchChange,
@@ -23,9 +24,7 @@ export default function CatalogueTable({
   onStatusFilterChange,
   pageSize = 25,
   onPageSizeChange,
-  currentPage = 1,
   onPageChange,
-  totalPages = 1,
   onViewTest,
   onEditTest,
   onDeleteTest,
@@ -34,9 +33,10 @@ export default function CatalogueTable({
   onAddNewTest,
   loading = false,
 }) {
-  const isAllPages = pageSize === 0;
-  const startIndex = totalTests === 0 ? 0 : (currentPage - 1) * (isAllPages ? totalTests : pageSize) + 1;
-  const endIndex = isAllPages ? totalTests : Math.min(currentPage * pageSize, totalTests);
+  const { page: currentPage, limit, total: totalTests, pages: totalPages } = pagination;
+  const isAllPages = limit === 0;
+  const startIndex = tests.length ? (isAllPages ? 1 : (currentPage - 1) * limit + 1) : 0;
+  const endIndex = tests.length ? startIndex + tests.length - 1 : 0;
 
   const getStatusBadge = (status) => {
     const s = String(status || 'active').toLowerCase();
@@ -140,11 +140,17 @@ export default function CatalogueTable({
         </div>
       </div>
 
-      <div className="table-scroll catalogue-table-scroll">
-        <table className="app-table catalogue-table">
+      <div ref={tableStart} className="table-scroll catalogue-table-scroll">
+        {loading && (
+          <div className="catalogue-table-loader" role="status">
+            <span className="catalogue-spinner" aria-hidden="true" />
+            {/* <span>Loading catalogue tests...</span> */}
+          </div>
+        )}
+        <table className="app-table catalogue-table" aria-busy={loading}>
           <thead>
             <tr>
-              <th className="col-reorder" title="Display Order & Move Controls">Order</th>
+              <th className="col-reorder" title="Row number">#</th>
               <th className="col-name">Test / Investigation</th>
               <th className="col-shortname">Short Name</th>
               <th className="col-category">Category</th>
@@ -154,15 +160,8 @@ export default function CatalogueTable({
               <th className="col-actions">Actions</th>
             </tr>
           </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan="8" className="catalogue-loading-cell">
-                  <div className="catalogue-spinner" />
-                  <p>Loading catalogue tests...</p>
-                </td>
-              </tr>
-            ) : tests.length > 0 ? (
+          <tbody inert={loading || error}>
+            {tests.length > 0 ? (
               tests.map((test, index) => {
                 const testId = test.id || test._id;
                 const paramCount = test.parameterCount !== undefined
@@ -173,10 +172,7 @@ export default function CatalogueTable({
                   <tr key={testId || index} className="catalogue-row">
                     <td className="col-reorder">
                       <div className="reorder-cell-content">
-                        <span className="reorder-handle" title="Reorder handle">
-                          <LuGripVertical />
-                        </span>
-                        <span className="order-number">{test.order || index + 1}</span>
+                        <span className="order-number">{startIndex + index}</span>
                         {category !== 'All' && (
                           <div className="reorder-arrows">
                             <button
@@ -221,7 +217,7 @@ export default function CatalogueTable({
                     </td>
 
                     <td className="col-shortname">
-                      <span className="test-shortname-cell">{test.shortName || '—'}</span>
+                      <span className="test-shortname-cell">{test.shortName?.trim() || '—'}</span>
                     </td>
 
                     <td className="col-category">
@@ -275,7 +271,7 @@ export default function CatalogueTable({
                   </tr>
                 );
               })
-            ) : (
+            ) : loading || error ? null : (
               <tr>
                 <td colSpan="8" className="catalogue-no-results">
                   <div>
@@ -303,52 +299,55 @@ export default function CatalogueTable({
       </div>
 
       {/* Pagination Bar */}
-      {totalPages > 1 && !isAllPages && (
+      {totalTests > 0 && (
         <div className="catalogue-pagination-bar">
           <div className="catalogue-pagination-info">
-            Showing <b>{startIndex}</b>–<b>{endIndex}</b> of <b>{totalTests}</b> tests
+            Showing <b>{startIndex}</b>&ndash;<b>{endIndex}</b> of <b>{totalTests}</b> tests
           </div>
-          <div className="catalogue-pagination-controls">
-            <button
-              type="button"
-              className="cat-page-btn"
-              disabled={currentPage <= 1}
-              onClick={() => onPageChange(1)}
-              title="First page"
-            >
-              «
-            </button>
-            <button
-              type="button"
-              className="cat-page-btn"
-              disabled={currentPage <= 1}
-              onClick={() => onPageChange(currentPage - 1)}
-              title="Previous page"
-            >
-              ‹
-            </button>
-            <span className="cat-page-indicator">
-              Page <b>{currentPage}</b> of <b>{totalPages}</b>
-            </span>
-            <button
-              type="button"
-              className="cat-page-btn"
-              disabled={currentPage >= totalPages}
-              onClick={() => onPageChange(currentPage + 1)}
-              title="Next page"
-            >
-              ›
-            </button>
-            <button
-              type="button"
-              className="cat-page-btn"
-              disabled={currentPage >= totalPages}
-              onClick={() => onPageChange(totalPages)}
-              title="Last page"
-            >
-              »
-            </button>
-          </div>
+          {loading && <span role="status">Loading tests...</span>}
+          {!isAllPages && totalPages > 1 && (
+            <div className="catalogue-pagination-controls">
+              <button
+                type="button"
+                className="cat-page-btn"
+                disabled={loading || currentPage <= 1}
+                onClick={() => onPageChange(1)}
+                title="First page"
+              >
+                &laquo;
+              </button>
+              <button
+                type="button"
+                className="cat-page-btn"
+                disabled={loading || currentPage <= 1}
+                onClick={() => onPageChange(currentPage - 1)}
+                title="Previous page"
+              >
+                &lsaquo;
+              </button>
+              <span className="cat-page-indicator">
+                Page <b>{currentPage}</b> of <b>{totalPages}</b>
+              </span>
+              <button
+                type="button"
+                className="cat-page-btn"
+                disabled={loading || currentPage >= totalPages}
+                onClick={() => onPageChange(currentPage + 1)}
+                title="Next page"
+              >
+                &rsaquo;
+              </button>
+              <button
+                type="button"
+                className="cat-page-btn"
+                disabled={loading || currentPage >= totalPages}
+                onClick={() => onPageChange(totalPages)}
+                title="Last page"
+              >
+                &raquo;
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

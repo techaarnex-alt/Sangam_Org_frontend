@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   LuGripVertical,
   LuArrowUp,
@@ -6,13 +6,59 @@ import {
   LuSave,
   LuCheck,
   LuCircleAlert,
+  LuCalculator,
 } from 'react-icons/lu';
 import { patientName, date, sortTestsByCatalogueOrder } from '../../utils/helpers';
 import { getResultFlag, qualitativeOptions } from '../../utils/referenceRange';
 import { useApp } from '../../context/AppContext';
+import { api } from '../../api';
+import { resultObservation } from './resultObservation';
+
+function ManualOverride({ testName, onSet, onClear, applied, disabled }) {
+  const [value, setValue] = useState('');
+  const [reason, setReason] = useState('');
+  const ready = Boolean(value.trim()) && reason.trim().length >= 5;
+
+  return (
+    <details className="result-manual-override">
+      <summary>Manual override</summary>
+      <div className="result-manual-override-fields" onKeyDown={(event) => {
+        if (event.key === 'Enter' && event.target.tagName === 'INPUT') event.preventDefault();
+      }}>
+        <label>
+          Override value
+          <input aria-label={testName + ' override value'} value={value} maxLength={100}
+            disabled={disabled} onChange={(event) => setValue(event.target.value)} />
+        </label>
+        <label>
+          Clinical reason (at least 5 characters)
+          <textarea aria-label={testName + ' override reason'} value={reason} maxLength={1000}
+            disabled={disabled} onChange={(event) => setReason(event.target.value)} />
+        </label>
+        <div className="result-manual-override-actions">
+          <button type="button" className="secondary" disabled={!ready || disabled}
+            onClick={() => onSet({ value: value.trim(), reason: reason.trim() })}>Set override</button>
+          {applied && <button type="button" className="secondary" disabled={disabled} onClick={onClear}>
+            Clear unsaved override
+          </button>}
+        </div>
+      </div>
+    </details>
+  );
+}
 
 export default function ResultForm({ report, patient, onFinalise }) {
-  const { testGroups, reorderReportTests } = useApp();
+  const { testGroups, reorderReportTests, currentUser, setData } = useApp();
+  const [calculated, setCalculated] = useState({});
+  const [calculationMessage, setCalculationMessage] = useState('');
+  const [overrides, setOverrides] = useState({});
+  const [savingResults, setSavingResults] = useState(false);
+  const [applyingFormulas, setApplyingFormulas] = useState(false);
+  const [mappingMessage, setMappingMessage] = useState('');
+  const [formulaPreviews, setFormulaPreviews] = useState({});
+  const applyLatest = useRef(null);
+  const canOverride = ['administrator', 'pathologist'].includes(currentUser?.role);
+  const canApplyFormulas = canOverride || currentUser?.role === 'technician';
 
   // 1. Initial order:
   // If report has explicit custom order, preserve its saved displayOrder.
@@ -64,6 +110,27 @@ export default function ResultForm({ report, patient, onFinalise }) {
       },
     }));
   };
+
+  useEffect(() => {
+    if (!report.backendId || !report.tests.some((row) => row.formulaSnapshot)) return;
+    let current = true;
+    setCalculated({});
+    setCalculationMessage('Calculating results…');
+    const timer = setTimeout(async () => {
+      try {
+        const items = report.tests.filter((row) => row.reportItemId && !row.formulaSnapshot)
+          .map((row) => resultObservation({ ...row, ...valuesMap[row.reportItemId] }));
+        const preview = await api.previewResults(report.backendId, { items });
+        if (current) {
+          setCalculated(Object.fromEntries(preview.map((item) => [item._id, item])));
+          setCalculationMessage('');
+        }
+      } catch (err) {
+        if (current) setCalculationMessage(err.message);
+      }
+    }, 300);
+    return () => { current = false; clearTimeout(timer); };
+  }, [report.backendId, report.tests, valuesMap]);
 
   // Reorder & drag state
   const [dragIndex, setDragIndex] = useState(null);
@@ -151,24 +218,93 @@ export default function ResultForm({ report, patient, onFinalise }) {
     }
   };
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    const updatedTests = orderedRows.map((test) => {
+  const observations = () => orderedRows.map((test) => {
       const key = test.reportItemId || test.name;
       const vals = valuesMap[key] || {};
       return {
         ...test,
         value: vals.value !== undefined ? vals.value : test.value || '',
         remark: vals.remark !== undefined ? vals.remark : test.remark || '',
+        override: overrides[key],
       };
     });
 
+  const saveDraft = async () => {
+    setSavingResults(true);
+    setCalculationMessage('');
+    try {
+      const result = await api.saveResults(report.backendId, { items: observations().map(resultObservation) });
+      setCalculated(Object.fromEntries(result.items.map((item) => [item._id, item])));
+      setOverrides({});
+      setCalculationMessage('Draft results saved.');
+    } catch (err) { setCalculationMessage(err.message); }
+    finally { setSavingResults(false); }
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
     const updatedReport = {
       ...report,
-      tests: updatedTests,
+      tests: observations(),
     };
     onFinalise(updatedReport, event);
   };
+
+  const applyFormulas = async () => {
+    setApplyingFormulas(true);
+    setMappingMessage('');
+    try {
+      const latest = await api.getReport(report.backendId);
+      const result = await api.applyApprovedFormulas(report.backendId, { expectedVersion: latest.version });
+      const items = new Map(result.items.map((row) => [String(row._id), row]));
+      const added = report.tests.filter((test) =>
+        !test.formulaSnapshot && items.get(String(test.reportItemId))?.formulaSnapshot).length;
+      if (result.applied || added) {
+        setData((data) => ({
+          ...data,
+          reports: data.reports.map((entry) => entry.id !== report.id ? entry : {
+            ...entry,
+            tests: entry.tests.map((test) => {
+              const row = items.get(String(test.reportItemId));
+              return row ? {
+                ...test,
+                formulaSnapshot: row.formulaSnapshot,
+                resultConfig: row.resultConfig,
+                calculation: row.calculation,
+                optional: row.optional,
+                unit: row.unitSnapshot ?? test.unit,
+                range: row.rangeSnapshot ?? test.range,
+                value: row.formulaSnapshot ? row.value : test.value,
+              } : test;
+            }),
+          }),
+        }));
+      }
+      setMappingMessage(added
+        ? `Applied approved formulas to ${added} result fields.`
+        : 'No new approved formulas matched eligible fields in this draft.');
+    } catch (err) {
+      setMappingMessage(err.message);
+    } finally {
+      setApplyingFormulas(false);
+    }
+  };
+
+  useEffect(() => { applyLatest.current = applyFormulas; });
+  useEffect(() => {
+    if (!canApplyFormulas || !report.backendId) return;
+    let current = true;
+    api.getFormulaPreviews(report.backendId).then((previews) => {
+      if (!current) return;
+      setFormulaPreviews(previews);
+      if (Object.values(previews).some((preview) => preview.canApply)) {
+        applyLatest.current();
+      }
+    }).catch((error) => {
+      if (current && error.code !== 'SESSION_CANCELLED') setMappingMessage(error.message);
+    });
+    return () => { current = false; };
+  }, [report.backendId, canApplyFormulas]);
 
   return (
     <form className="panel result-form" onSubmit={handleSubmit}>
@@ -197,6 +333,15 @@ export default function ResultForm({ report, patient, onFinalise }) {
           <span className="status draft">Draft</span>
         </div>
       </header>
+      {report.backendId && <button type="button" className="secondary" disabled={savingResults || applyingFormulas} onClick={saveDraft}>
+        {savingResults ? 'Saving results…' : 'Save draft results'}
+      </button>}
+      {report.backendId && canApplyFormulas && <button type="button" className="secondary"
+        disabled={applyingFormulas || savingResults} onClick={applyFormulas}>
+        {applyingFormulas ? 'Applying formulas…' : 'Apply approved formulas'}
+      </button>}
+      {mappingMessage && <p role="status">{mappingMessage}</p>}
+      {calculationMessage && <p role="status">{calculationMessage}</p>}
 
       {/* Reorder Toolbar */}
       <div className="result-order-toolbar">
@@ -258,6 +403,7 @@ export default function ResultForm({ report, patient, onFinalise }) {
           <tbody>
             {orderedRows.map((test, index) => {
               const rowKey = test.reportItemId || test.name;
+              const pendingFormula = !test.formulaSnapshot && formulaPreviews[rowKey];
               const currentVals = valuesMap[rowKey] || {
                 value: test.value || '',
                 remark: test.remark || '',
@@ -312,6 +458,22 @@ export default function ResultForm({ report, patient, onFinalise }) {
                   </td>
                   <td>
                     <b>{test.name}</b>
+                    {pendingFormula && !pendingFormula.canApply && (
+                      <span className="result-formula-help result-formula-pending">
+                        <button type="button" className="secondary" aria-label={test.name + ' formula configuration'}
+                          aria-describedby={'formula-pending-' + rowKey}>
+                          <LuCalculator aria-hidden="true" />
+                        </button>
+                        <span id={'formula-pending-' + rowKey} className="result-formula-tooltip">
+                          <strong>{pendingFormula.definition?.name || test.name}</strong>
+                          {pendingFormula.definition?.expression && <code>{pendingFormula.definition.expression}</code>}
+                          <span>{pendingFormula.assignmentMessage}</span>
+                          {canOverride && <a href={'/formulas?' + new URLSearchParams({
+                            formula: pendingFormula.formulaId, version: pendingFormula.version,
+                          })} target="_blank" rel="noopener noreferrer">Open configuration</a>}
+                        </span>
+                      </span>
+                    )}
                     {test.parentTestName && <small className="result-test-category">Test: {test.parentTestName}</small>}
                     {test.parentPanelName && (
                       <span
@@ -345,7 +507,35 @@ export default function ResultForm({ report, patient, onFinalise }) {
                           {flag}
                         </strong>
                       )}
-                      {test.testType === 'document' || test.inputType === 'multiline' ? (
+                      {test.formulaSnapshot ? (
+                        <div className="result-calculated-field">
+                          <div className="result-formula-control">
+                            <input aria-label={test.name + ' calculated result'} readOnly
+                              value={overrides[rowKey]?.value ?? calculated[rowKey]?.value ?? test.value ?? ''} />
+                            {test.formulaSnapshot.definition?.expression && (
+                              <span className="result-formula-help">
+                                <button type="button" className="secondary" aria-label={test.name + ' formula'}
+                                  aria-describedby={'formula-' + rowKey}>
+                                  <LuCalculator aria-hidden="true" />
+                                </button>
+                                <span className="result-formula-tooltip" role="tooltip" id={'formula-' + rowKey}>
+                                  <strong>{test.formulaSnapshot.definition.name} · v{test.formulaSnapshot.version}</strong>
+                                  <code>{test.formulaSnapshot.definition.expression}</code>
+                                </span>
+                              </span>
+                            )}
+                          </div>
+                          <small>{calculated[rowKey]?.calculation?.message || calculated[rowKey]?.calculation?.status || test.calculation?.status || 'Calculated result'}</small>
+                          {canOverride && <ManualOverride testName={test.name} applied={Boolean(overrides[rowKey])}
+                            disabled={savingResults || applyingFormulas}
+                            onSet={(override) => setOverrides((rows) => ({ ...rows, [rowKey]: override }))}
+                            onClear={() => setOverrides((rows) => {
+                              const next = { ...rows };
+                              delete next[rowKey];
+                              return next;
+                            })} />}
+                        </div>
+                      ) : test.testType === 'document' || test.inputType === 'multiline' ? (
                         <textarea
                           name={test.name}
                           value={currentVals.value}
@@ -355,7 +545,7 @@ export default function ResultForm({ report, patient, onFinalise }) {
                           }
                           placeholder="Enter narrative findings..."
                           style={{ width: '100%', fontSize: '12px', padding: '6px' }}
-                          required
+                          required={!test.optional}
                         />
                       ) : options.length ? (
                         <select
@@ -363,7 +553,7 @@ export default function ResultForm({ report, patient, onFinalise }) {
                           aria-label={test.name + ' result'}
                           value={currentVals.value}
                           onChange={(e) => updateFieldValue(rowKey, 'value', e.target.value)}
-                          required
+                          required={!test.optional}
                         >
                           <option value="">Select result</option>
                           {currentVals.value && !options.includes(currentVals.value) && (
@@ -379,7 +569,7 @@ export default function ResultForm({ report, patient, onFinalise }) {
                             updateFieldValue(rowKey, 'value', e.target.value)
                           }
                           placeholder="Enter result"
-                          required
+                          required={!test.optional}
                         />
                       )}
                     </div>
@@ -463,7 +653,7 @@ export default function ResultForm({ report, patient, onFinalise }) {
             finalising.
           </p>
         </div>
-        <button type="submit">Finalise report</button>
+        <button type="submit" disabled={savingResults || applyingFormulas}>Finalise report</button>
       </footer>
     </form>
   );

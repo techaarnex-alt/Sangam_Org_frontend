@@ -14,6 +14,7 @@ export default function TestBooking() {
     createReport,
     catalogue,
     testGroups,
+    bookingTests,
     bookingPickerKey,
     setBookingFee,
     setView,
@@ -143,7 +144,8 @@ export default function TestBooking() {
           <CategoryInvestigationPicker
             key={bookingPickerKey || `booking-picker-${selectedBookingPatient?.id || 'none'}`}
             catalogue={catalogue}
-            testGroups={testGroups}
+            testGroups={testGroups.map((group) => group.rawGroup)}
+            bookingTests={bookingTests}
             onSelectionChange={(total) => setBookingFee && setBookingFee(total)}
           />
         </fieldset>

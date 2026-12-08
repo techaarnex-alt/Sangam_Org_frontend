@@ -1,0 +1,27 @@
+.session-dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 24px;
+}
+
+.session-dialog::backdrop {
+  background: rgba(34, 24, 20, 0.55);
+}
+
+.session-dialog form,
+.session-dialog form label {
+  display: grid;
+  gap: 8px;
+}
+
+.session-dialog form {
+  gap: 14px;
+}
+
+.session-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}

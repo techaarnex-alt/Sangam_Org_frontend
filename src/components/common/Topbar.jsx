@@ -24,6 +24,7 @@ export default function Topbar() {
     business: 'Business Intelligence & Revenue',
     profile: 'Laboratory Profile',
     setting: 'System Settings',
+    formulas: 'Formula Management',
   };
 
   const title = viewTitles[view] || 'New Sangam Diagnostic Centre';

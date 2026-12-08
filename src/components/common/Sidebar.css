@@ -373,6 +373,15 @@ aside.sidebar-aside.is-collapsed {
   margin: 0 auto !important;
 }
 
+.workspace-loading {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
 /* =========================================================
    PRINT MEDIA - COMPLETELY HIDE SIDEBAR & RESET LAYOUT
    ========================================================= */

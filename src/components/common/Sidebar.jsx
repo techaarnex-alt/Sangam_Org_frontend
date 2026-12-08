@@ -3,10 +3,11 @@ import { useApp } from '../../context/AppContext';
 import { SangamMark, NavIcon } from './Icons';
 import HamburgerIcon from './HamburgerIcon';
 import { LuPlus } from 'react-icons/lu';
+import { RiFormula } from 'react-icons/ri';
 import './Sidebar.css';
 
 export default function Sidebar() {
-  const { view, setView, handleLogout, sidebarCollapsed, toggleSidebar } = useApp();
+  const { view, setView, handleLogout, currentUser, sidebarCollapsed, toggleSidebar } = useApp();
 
   const isExpanded = !sidebarCollapsed;
 
@@ -27,6 +28,7 @@ export default function Sidebar() {
     { key: 'business', label: 'Business Reports' },
     { key: 'profile', label: 'Laboratory Profile' },
     { key: 'setting', label: 'System Settings' },
+    ...(['administrator', 'pathologist'].includes(currentUser?.role) ? [{ key: 'formulas', label: 'Formula Management' }] : []),
     // { key: 'logout', label: 'Log out' },
   ];
 
@@ -99,7 +101,7 @@ export default function Sidebar() {
                 title={!isExpanded ? label : undefined}
               >
                 <span className="sidebar-icon-wrapper">
-                  <NavIcon name={key} />
+                  {key === 'formulas' ? <RiFormula aria-hidden="true" /> : <NavIcon name={key} />}
                 </span>
                 {isExpanded && <span className="sidebar-nav-label">{label}</span>}
               </button>

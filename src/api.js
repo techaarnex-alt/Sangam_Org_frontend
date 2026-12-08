@@ -1,15 +1,7 @@
-// Transport boundary for the Sangam Pathology API. Server response envelopes
-// are unwrapped here, so screens work with data objects and arrays directly.
-export const SESSION_KEY = 'sangam-session';
-export const TOKEN_KEY = 'sangam-token';
+// Keep response normalization and authentication in one transport boundary.
+import { API_BASE_URL, transport, loginSession, logoutSession, getAccessToken, subscribeSession, requireSignIn } from './session';
 
-const configuredBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
-export const API_BASE_URL = configuredBaseUrl.replace(/\/$/, '');
-
-const readToken = () => {
-  try { return sessionStorage.getItem(TOKEN_KEY) || ''; }
-  catch { return ''; }
-};
+export { API_BASE_URL };
 
 const query = (params = {}) => {
   const value = new URLSearchParams();
@@ -29,33 +21,40 @@ const makeError = (message, response, payload) => {
   return error;
 };
 
-const request = async (path, { method = 'GET', body, params, headers = {} } = {}) => {
-  const token = readToken();
+const pendingReads = new Map();
+const pendingWrites = new Map();
+const ambiguousWrites = new Map();
+
+subscribeSession(({ status }) => {
+  if (status !== 'signed-out') return;
+  pendingReads.clear();
+  pendingWrites.clear();
+  ambiguousWrites.clear();
+});
+
+const publicPaths = new Set(['/health', '/auth/forget-password']);
+
+const sendRequest = async (url, options, sessionPublic, writeKey) => {
+  const { method = 'GET', body, headers = {} } = options;
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}${query(params)}`, {
-      method,
-      headers: {
-        Accept: 'application/json',
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...headers,
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
+    response = await transport.request({
+      url, method, data: body, sessionPublic,
+      headers: { ...headers, ...(writeKey ? { 'Idempotency-Key': writeKey } : {}) },
     });
-  } catch {
-    throw makeError('Cannot reach the Sangam Pathology server. Confirm that the backend is running and VITE_API_URL is correct.');
+  } catch (cause) {
+    if (cause.code === 'SESSION_CANCELLED') throw cause;
+    if (writeKey && (!cause.response || cause.response.status >= 500)) {
+      throw Object.assign(new Error('The server could not confirm this change. Check the saved record before submitting again.'), {
+        code: 'WRITE_OUTCOME_UNKNOWN', status: cause.response?.status,
+      });
+    }
+    const failure = cause.response;
+    throw makeError(failure?.data?.message || 'Cannot reach the Sangam Pathology server.', failure, failure?.data);
   }
 
-  const payload = response.headers.get('content-type')?.includes('application/json')
-    ? await response.json()
-    : null;
-  if (!response.ok || !payload?.success) {
-    if (response.status === 401) {
-      try { sessionStorage.removeItem(TOKEN_KEY); } catch {}
-    }
-    throw makeError(payload?.message || `Request failed (${response.status})`, response, payload);
-  }
+  const payload = response.data;
+  if (!payload?.success) throw makeError(payload?.message || 'The server could not complete this request.', response, payload);
   const data = payload.data;
   if (data && typeof data === 'object') {
     Object.defineProperties(data, {
@@ -69,6 +68,48 @@ const request = async (path, { method = 'GET', body, params, headers = {} } = {}
   return data;
 };
 
+const request = (path, options = {}) => {
+  const url = path + query(options.params);
+  const { method = 'GET', body, headers } = options;
+  const sessionPublic = publicPaths.has(path) || (path === '/auth/reset-password' && !body?.oldPassword);
+
+  if (method !== 'GET' && !sessionPublic) {
+    const signature = JSON.stringify([method, url, body]);
+    const pending = pendingWrites.get(signature);
+    if (pending) return pending;
+    const key = ambiguousWrites.get(signature) || crypto.randomUUID();
+    const write = sendRequest(url, options, false, key).then((result) => {
+      if (pendingWrites.get(signature) === write) {
+        ambiguousWrites.delete(signature);
+        pendingReads.clear();
+      }
+      return result;
+    }).catch((error) => {
+      if (pendingWrites.get(signature) === write &&
+          (error.code === 'WRITE_OUTCOME_UNKNOWN' || error.code === 'DUPLICATE_REQUEST')) {
+        ambiguousWrites.set(signature, key);
+      }
+      throw error;
+    }).finally(() => {
+      if (pendingWrites.get(signature) === write) pendingWrites.delete(signature);
+    });
+    pendingWrites.set(signature, write);
+    return write;
+  }
+
+  if (method !== 'GET' || body !== undefined || (headers && Object.keys(headers).length)) {
+    return sendRequest(url, options, sessionPublic);
+  }
+  const key = getAccessToken() + ':' + url;
+  const pending = pendingReads.get(key);
+  if (pending) return pending;
+  const read = sendRequest(url, options, sessionPublic).finally(() => {
+    if (pendingReads.get(key) === read) pendingReads.delete(key);
+  });
+  pendingReads.set(key, read);
+  return read;
+};
+
 const id = (value) => encodeURIComponent(String(value));
 const parameterPath = (testId, paramId, suffix = '') =>
   `/test-catalogue/tests/${id(testId)}/parameters/${id(paramId)}${suffix}`;
@@ -77,28 +118,16 @@ export const api = {
   request,
 
   // Authentication and profile
-  async login(identifier, password) {
-    const result = await request('/auth/login', {
-      method: 'POST',
-      body: { ...(String(identifier).includes('@') ? { email: identifier } : { username: identifier }), password },
-    });
-    if (!result?.token || !result?.user) throw new Error('The server returned an incomplete login response.');
-    try {
-      sessionStorage.setItem(TOKEN_KEY, result.token);
-      sessionStorage.setItem(SESSION_KEY, 'active');
-    } catch {}
-    return result;
-  },
+  login: loginSession,
   getMe: () => request('/me'),
   updateProfile: (body) => request('/auth/profile', { method: 'PATCH', body }),
   forgetPassword: (body) => request('/auth/forget-password', { method: 'POST', body }),
-  resetPassword: (body) => request('/auth/reset-password', { method: 'POST', body }),
-  async logout() {
-    try { await request('/auth/logout', { method: 'POST' }); }
-    finally {
-      try { [TOKEN_KEY, SESSION_KEY].forEach((key) => sessionStorage.removeItem(key)); } catch {}
-    }
+  async resetPassword(body) {
+    const result = await request('/auth/reset-password', { method: 'POST', body });
+    if (body.oldPassword) requireSignIn();
+    return result;
   },
+  logout: logoutSession,
 
   // Patients
   getPatients: (params) => request('/patients', { params }),
@@ -170,13 +199,21 @@ export const api = {
   validateFormula: (body) => request('/formulas/validate', { method: 'POST', body }),
   previewFormula: (body) => request('/formulas/preview', { method: 'POST', body }),
   importFormulaDraft: (formulaId) => request(`/formulas/${id(formulaId)}/import-draft`, { method: 'POST' }),
+  previewFormulaImport: (entries) => request('/formulas/import/preview', { method: 'POST', body: { entries } }),
+  importFormulaDrafts: (entries) => request('/formulas/import/drafts', { method: 'POST', body: { entries } }),
   getFormulaUsages: (formulaId) => request(`/formulas/${id(formulaId)}/usages`),
   getFormulaActivationImpact: (formulaId, version) => request(`/formulas/${id(formulaId)}/activation-impact/${id(version)}`),
   getFormulaVersions: (formulaId) => request(`/formulas/${id(formulaId)}/versions`),
+  getFormulaAudit: (formulaId) => request(`/formulas/${id(formulaId)}/audit`),
+  duplicateFormula: (formulaId, body) => request(`/formulas/${id(formulaId)}/duplicate`, { method: 'POST', body }),
+  archiveFormula: (formulaId, body) => request(`/formulas/${id(formulaId)}/archive`, { method: 'POST', body }),
+  bulkFormulaAssignments: (entries, preview) => request('/formulas/assignments/bulk', { method: 'POST', body: { entries, preview } }),
+  deleteFormula: (formulaId, body) => request(`/formulas/${id(formulaId)}`, { method: 'DELETE', body }),
   updateFormula: (formulaId, body) => request(`/formulas/${id(formulaId)}`, { method: 'PATCH', body }),
   validateFormulaVersion: (formulaId, body) => request(`/formulas/${id(formulaId)}/validate`, { method: 'POST', body }),
   previewFormulaVersion: (formulaId, body) => request(`/formulas/${id(formulaId)}/preview`, { method: 'POST', body }),
   approveFormula: (formulaId, body) => request(`/formulas/${id(formulaId)}/approve`, { method: 'POST', body }),
+  approveFormulaVersions: (entries) => request('/formulas/approve-bulk', { method: 'POST', body: { entries } }),
   activateFormula: (formulaId, body) => request(`/formulas/${id(formulaId)}/activate`, { method: 'POST', body }),
   deactivateFormula: (formulaId, body) => request(`/formulas/${id(formulaId)}/deactivate`, { method: 'POST', body }),
   restoreFormula: (formulaId, body) => request(`/formulas/${id(formulaId)}/restore`, { method: 'POST', body }),
@@ -184,7 +221,8 @@ export const api = {
   // Parameter configuration (result controls, options and formula bindings)
   getParameterResultConfig: (testId, paramId) => request(parameterPath(testId, paramId, '/result-config')),
   getFormulaSuggestions: (testId, paramId) => request(parameterPath(testId, paramId, '/formula-suggestions')),
-  getDependencyCandidates: (testId, paramId) => request(parameterPath(testId, paramId, '/dependency-candidates')),
+  getDependencyCandidates: (testId, paramId, params) => request(parameterPath(testId, paramId, '/dependency-candidates'), { params }),
+  validateParameterFormula: (testId, paramId, formula) => request(parameterPath(testId, paramId, '/validate-formula'), { method: 'POST', body: { formula } }),
   getFormulaConfig: (testId, paramId) => request(parameterPath(testId, paramId, '/formula-config')),
   updateParameterResultConfig: (testId, paramId, body) => request(parameterPath(testId, paramId, '/result-config'), { method: 'PATCH', body }),
   getResultOptions: (testId, paramId) => request(parameterPath(testId, paramId, '/result-options')),

@@ -12,7 +12,7 @@ import {
 } from 'react-icons/lu';
 
 export default function UserProfileMenu() {
-  const { currentUser, labProfile, data, setView, handleLogout } = useApp();
+  const { currentUser, labProfile, data, setView, handleLogout, loadReports } = useApp();
   const [isOpen, setIsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const menuRef = useRef(null);
@@ -75,7 +75,10 @@ export default function UserProfileMenu() {
       {/* Topbar User Icon Button (Pure White & Black) */}
       <button
         type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => {
+          if (!isOpen) loadReports();
+          setIsOpen(!isOpen);
+        }}
         className={`topbar-user-avatar-btn ${isOpen ? 'is-open' : ''}`}
         title="Account & Settings"
         aria-label="User Account Menu"

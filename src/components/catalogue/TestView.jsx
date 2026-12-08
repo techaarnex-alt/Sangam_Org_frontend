@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api';
+import { useApp } from '../../context/AppContext';
 import { parameterDragHandle, parameterDropHandlers, reorderParameters } from './parameterOrder';
 import {
   LuArrowLeft,
@@ -22,7 +23,15 @@ export default function TestView({
   onEdit,
   onEditParameter,
   noticeMessage,
+  onReorderSuccess,
 }) {
+  const { currentUser, setView } = useApp();
+  const canConfigureFormula = ['administrator', 'pathologist'].includes(currentUser?.role);
+  const openFormulaMapping = (parameter = 'primary') => {
+    const query = new URLSearchParams({ category, test: testId, parameter });
+    window.history.pushState({}, '', '/formulas?' + query);
+    setView('formulas');
+  };
   const [test, setTest] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -93,6 +102,7 @@ export default function TestView({
     setOrderMessage('');
     try {
       const updated = await api.reorderTestParameters(testId, parameters.map((param) => param.id || param._id));
+      onReorderSuccess?.();
       setTest(updated);
       setOrderedParameters(null);
       setOrderMessage('Parameter order saved.');
@@ -266,6 +276,9 @@ export default function TestView({
         )}
         {orderMessage && <p role="status">{orderMessage}</p>}
 
+        {canConfigureFormula && !parameters.length && (
+          <button type="button" className="secondary" onClick={() => openFormulaMapping()}>Map primary result formula</button>
+        )}
         {parameters.length > 0 ? (
           <div className="table-scroll">
             <table className="app-table catalogue-parameters-table">
@@ -297,6 +310,7 @@ export default function TestView({
                       </td>
                       <td>
                         <b className="param-name">{param.name}</b>
+                        {canConfigureFormula && <button type="button" className="secondary" onClick={() => openFormulaMapping(param.id || param._id)}>Formula mapping</button>}
                         {param.children?.length > 0 && (
                           <div className="subtext">Subtests: {param.children.map((child) => child.name).join(', ')}</div>
                         )}

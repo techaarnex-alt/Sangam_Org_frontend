@@ -297,3 +297,90 @@
   margin-bottom: 16px;
 }
 .result-queue-header label { display: grid; gap: 6px; width: min(100%, 360px); }
+.result-formula-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.result-observed-field > .result-calculated-field {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.result-formula-control input {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+}
+
+.result-formula-help {
+  position: relative;
+}
+
+.result-formula-tooltip {
+  display: none;
+  position: absolute;
+  z-index: 5;
+  left: 100%;
+  top: 0;
+  width: max-content;
+  max-width: min(260px, 50vw);
+  padding: 8px 12px;
+  background: #342421;
+  color: white;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.result-formula-tooltip code {
+  display: block;
+  margin-top: 4px;
+}
+
+.result-formula-pending {
+  margin-left: 6px;
+}
+
+.result-formula-tooltip a {
+  display: block;
+  color: #fff2b0;
+  margin-top: 4px;
+}
+
+.result-formula-help:hover .result-formula-tooltip,
+.result-formula-help:focus-within .result-formula-tooltip {
+  display: block;
+}
+
+.result-manual-override {
+  margin-top: 6px;
+}
+
+.result-manual-override summary {
+  cursor: pointer;
+  color: #4a332b;
+}
+
+.result-manual-override-fields,
+.result-manual-override-fields label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.result-manual-override-fields {
+  margin-top: 6px;
+}
+
+.result-manual-override-fields :is(input, textarea) {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+}
+
+.result-manual-override-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
