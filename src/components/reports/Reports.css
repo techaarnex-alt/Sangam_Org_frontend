@@ -1,3 +1,7 @@
+.report-preview-loading {
+  min-height: clamp(220px, 48vh, 500px);
+}
+
 .reports-container {
   max-width: 1180px !important;
   margin: 0 auto !important;

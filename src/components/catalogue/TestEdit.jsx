@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { parameterDragHandle, parameterDropHandlers, reorderParameters } from './parameterOrder';
+import ReportDesigner from '../system_setting/ReportDesigner';
+import ReferenceRangeEditor from './ReferenceRangeEditor';
+import ResultDropdownEditor from './ResultDropdownEditor';
 import { api } from '../../api';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import {
@@ -723,6 +726,16 @@ export default function TestEdit({
           </button>
         </div>
       </form>
+      {!isNew && testId && (() => {
+        const parameters = formData.parameters.length
+          ? formData.parameters.map((parameter) => ({ id: parameter.id || parameter._id, name: parameter.name })).filter((parameter) => parameter.id)
+          : [{ id: 'primary', name: formData.name || 'Primary result' }];
+        return <>
+          <ResultDropdownEditor key={testId} testId={testId} parameters={parameters} />
+          <ReferenceRangeEditor testId={testId} parameters={parameters} />
+          <ReportDesigner key={testId + "-report-design"} testId={testId} />
+        </>;
+      })()}
 
       {/* Add Parameter Modal */}
       {showAddParamModal && (

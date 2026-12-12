@@ -294,6 +294,7 @@ export default function Settings() {
           </div>
         </form>
       </section>
+      {/* Abnormal result settings are available under System Settings. */}
     </div>
   );
 }

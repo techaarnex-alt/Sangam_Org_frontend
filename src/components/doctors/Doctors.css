@@ -5,6 +5,10 @@
   box-sizing: border-box !important;
 }
 
+.doctor-form > .doctor-form-submit {
+  margin-top: 12px;
+}
+
 .doctor-form.panel,
 .doctors-container .panel {
   background: #ffffff !important;

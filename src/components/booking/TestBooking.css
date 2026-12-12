@@ -1,8 +1,30 @@
+.test-booking-submit,
+.test-booking-loading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.test-booking-loading {
+  color: #2a0f13;
+  font-weight: 600;
+}
+
 .test-booking-container {
   max-width: 1180px !important;
   margin: 0 auto !important;
   width: 100% !important;
   box-sizing: border-box !important;
+}
+
+.test-booking-container .investigations-dropdown-menu {
+  position: static;
+  margin-top: 10px;
+}
+
+.test-booking-container .dropdown-items-scroll {
+  max-height: clamp(300px, 42vh, 370px);
 }
 
 .test-booking-container .panel {

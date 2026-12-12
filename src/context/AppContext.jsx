@@ -1,3 +1,4 @@
+import { awaitReportFonts } from '../utils/awaitReportFonts';
 import React, {
   createContext,
   useContext,
@@ -69,6 +70,10 @@ export function AppProvider({ children }) {
   const getInitialView = () => {
     try {
       const pathname = window.location.pathname;
+      const settingsPath = pathname.replace(/\/$/, '');
+      if (['/system-setting', '/system-setting/abnormal-results', '/system-setting/printer'].includes(settingsPath)) {
+        return settingsPath.slice(1);
+      }
       if (pathname === '/formulas') return 'formulas';
       if (pathname.startsWith('/test-catalogue') || pathname.startsWith('/tests')) return 'tests';
       if (pathname.startsWith('/patients')) return 'patients';
@@ -147,8 +152,8 @@ export function AppProvider({ children }) {
   useEffect(() => {
     const handlePopState = () => {
       const pathname = window.location.pathname;
-      if (pathname === '/formulas') {
-        setView('formulas');
+      if (pathname === '/formulas' || pathname.startsWith('/system-setting')) {
+        setView(getInitialView());
       } else if (pathname.startsWith('/test-catalogue') || pathname.startsWith('/tests')) {
         setView('tests');
       } else if (pathname.startsWith('/patients')) {
@@ -310,6 +315,9 @@ export function AppProvider({ children }) {
               r.patientId?._id ||
               r.patientId,
             status: r.status,
+            reportDesignSnapshot: r.reportDesignSnapshot,
+            interpretation: r.interpretation ?? '',
+            patientSnapshot: r.patientSnapshot,
             createdOn: new Intl.DateTimeFormat('en-IN', {
               day: '2-digit',
               month: '2-digit',
@@ -346,11 +354,21 @@ export function AppProvider({ children }) {
             tests: (r.items || []).map((item) => ({
               name: item.testNameSnapshot,
               formulaSnapshot: item.formulaSnapshot,
+              bookedServiceId: item.bookedServiceId,
+              bookableTestId: item.bookableTestId,
+              parameterDefId: item.parameterDefId,
+              specimenContext: item.specimenContext,
+              calculationOverride: item.calculationOverride,
               calculation: item.calculation,
               optional: item.optional,
+              inputType: item.inputType,
               resultConfig: item.resultConfig,
               unit: item.unitSnapshot,
               range: item.rangeSnapshot,
+              resultFlag: item.referenceRangeReview != null ? (item.resultFlag ?? '') : undefined,
+              referenceBounds: item.referenceBounds,
+              referenceRangeReview: item.referenceRangeReview,
+              abnormalSettings: item.abnormalSettingsSnapshot,
               value: item.value || '',
               remark: item.remark || '',
               rate: item.rateSnapshot,
@@ -830,6 +848,9 @@ export function AppProvider({ children }) {
           collectedOn: createdReport.collectedOn || collectedOn,
           reportedOn: createdReport.reportedOn || reportedOn,
           status: createdReport.status || 'Draft',
+            reportDesignSnapshot: createdReport.reportDesignSnapshot,
+            interpretation: createdReport.interpretation ?? '',
+          patientSnapshot: createdReport.patientSnapshot,
           createdOn: registeredOn,
           fee: Number(createdReport.fee || 0),
           paid: Number(createdReport.paid || 0),
@@ -840,11 +861,21 @@ export function AppProvider({ children }) {
           tests: (createdReport.items || []).map((i) => ({
             name: i.testNameSnapshot,
             formulaSnapshot: i.formulaSnapshot,
+            bookedServiceId: i.bookedServiceId,
+            bookableTestId: i.bookableTestId,
+            parameterDefId: i.parameterDefId,
+            specimenContext: i.specimenContext,
+            calculationOverride: i.calculationOverride,
             calculation: i.calculation,
             optional: i.optional,
+            inputType: i.inputType,
             resultConfig: i.resultConfig,
             unit: i.unitSnapshot,
             range: i.rangeSnapshot,
+            resultFlag: i.referenceRangeReview != null ? (i.resultFlag ?? '') : undefined,
+            referenceBounds: i.referenceBounds,
+            referenceRangeReview: i.referenceRangeReview,
+            abnormalSettings: i.abnormalSettingsSnapshot,
             value: i.value || '',
             remark: i.remark || '',
             rate: i.rateSnapshot,
@@ -1107,6 +1138,7 @@ export function AppProvider({ children }) {
       savedReport = await api.finalizeReport(targetId, {
         items: resultsPayload,
         reportedOn: customReportedOn,
+        interpretation: report.interpretation,
       });
     } catch (err) {
       setNotice({
@@ -1119,10 +1151,15 @@ export function AppProvider({ children }) {
     const updated = {
       ...report,
       status: 'Final',
+      patientSnapshot: savedReport.patientSnapshot,
+      reportDesignSnapshot: savedReport.reportDesignSnapshot,
+      interpretation: savedReport.interpretation,
       reportedOn: savedReport.reportedOn || customReportedOn,
       tests: tests.map((test) => {
         const item = savedReport.items?.find((row) => String(row._id) === String(test.reportItemId));
-        return item ? { ...test, value: item.value, remark: item.remark, calculation: item.calculation } : test;
+        return item ? { ...test, value: item.value, remark: item.remark, calculation: item.calculation,
+          range: item.rangeSnapshot, resultFlag: item.resultFlag ?? '', referenceBounds: item.referenceBounds,
+          referenceRangeReview: item.referenceRangeReview, abnormalSettings: item.abnormalSettingsSnapshot } : test;
       }),
     };
     save((current) => ({
@@ -1134,6 +1171,26 @@ export function AppProvider({ children }) {
     setSelectedId(updated.id);
     setView('preview');
     setNotice('Report finalised and ready to print.');
+  };
+
+  const refreshReportDocument = async (report) => {
+    if (!report.backendId) return;
+    const latest = await api.getReport(report.backendId);
+    const currentItems = new Map(latest.items.map((row) => [String(row._id), row]));
+    save((current) => ({
+      ...current,
+      reports: current.reports.map((candidate) => candidate.id !== report.id ? candidate : {
+        ...candidate, status: latest.status, patientSnapshot: latest.patientSnapshot,
+        reportDesignSnapshot: latest.reportDesignSnapshot, interpretation: latest.interpretation,
+        showFinalFlags: latest.showFinalFlags,
+        tests: candidate.tests.map((test) => {
+          const row = currentItems.get(String(test.reportItemId));
+          return row ? { ...test, range: row.rangeSnapshot, value: row.value,
+            resultFlag: row.resultFlag ?? '', referenceBounds: row.referenceBounds,
+            referenceRangeReview: row.referenceRangeReview, abnormalSettings: row.abnormalSettingsSnapshot } : test;
+        }),
+      }),
+    }));
   };
 
   const openReport = (report) => {
@@ -1148,7 +1205,7 @@ export function AppProvider({ children }) {
     const due = Math.max(0, fee - discount - paid);
     if (due > 0) {
       setNotice(
-        `Collect remaining balance of ₹${due.toFixed(
+        `Collect remaining balance of â‚¹${due.toFixed(
           2
         )} before generating the invoice for ${report.number}.`
       );
@@ -1185,11 +1242,21 @@ export function AppProvider({ children }) {
                   ...(existing || {}),
                   name: item.testNameSnapshot,
                   formulaSnapshot: item.formulaSnapshot,
+                  bookedServiceId: item.bookedServiceId,
+                  bookableTestId: item.bookableTestId,
+                  parameterDefId: item.parameterDefId,
+                  specimenContext: item.specimenContext,
+                  calculationOverride: item.calculationOverride,
                   calculation: item.calculation,
                   optional: item.optional,
+                  inputType: item.inputType,
                   resultConfig: item.resultConfig,
                   unit: item.unitSnapshot,
                   range: item.rangeSnapshot,
+                  resultFlag: item.referenceRangeReview != null ? (item.resultFlag ?? '') : undefined,
+                  referenceBounds: item.referenceBounds,
+                  referenceRangeReview: item.referenceRangeReview,
+                  abnormalSettings: item.abnormalSettingsSnapshot,
                   value:
                     item.value !== undefined ? item.value : existing?.value || '',
                   remark:
@@ -1241,6 +1308,7 @@ export function AppProvider({ children }) {
           window.requestAnimationFrame(resolve)
         )
       );
+      await awaitReportFonts();
       const reportElement = document.querySelector('.report-stack');
       if (!reportElement) throw new Error('Report preview is unavailable.');
       const { default: html2pdf } = await import('html2pdf.js');
@@ -1414,6 +1482,9 @@ export function AppProvider({ children }) {
           collectedOn: backendReport.collectedOn || collectedOn,
           reportedOn: backendReport.reportedOn || reportedOn,
           status: backendReport.status || 'Draft',
+            reportDesignSnapshot: backendReport.reportDesignSnapshot,
+            interpretation: backendReport.interpretation ?? '',
+          patientSnapshot: backendReport.patientSnapshot,
           createdOn: registeredOn,
           fee: Number(backendReport.fee || fee || 0),
           paid: Number(backendReport.paid || 0),
@@ -1430,11 +1501,21 @@ export function AppProvider({ children }) {
           tests: (backendReport.items || []).map((i) => ({
             name: i.testNameSnapshot,
             formulaSnapshot: i.formulaSnapshot,
+            bookedServiceId: i.bookedServiceId,
+            bookableTestId: i.bookableTestId,
+            parameterDefId: i.parameterDefId,
+            specimenContext: i.specimenContext,
+            calculationOverride: i.calculationOverride,
             calculation: i.calculation,
             optional: i.optional,
+            inputType: i.inputType,
             resultConfig: i.resultConfig,
             unit: i.unitSnapshot,
             range: i.rangeSnapshot,
+            resultFlag: i.referenceRangeReview != null ? (i.resultFlag ?? '') : undefined,
+            referenceBounds: i.referenceBounds,
+            referenceRangeReview: i.referenceRangeReview,
+            abnormalSettings: i.abnormalSettingsSnapshot,
             value: i.value || '',
             remark: i.remark || '',
             rate: i.rateSnapshot,
@@ -1534,7 +1615,7 @@ export function AppProvider({ children }) {
         referenceRange: test.range,
         rate: Number(test.rate || 0),
       });
-      setNotice(`✓ ${test.name} added to the test catalogue.`);
+      setNotice(`âœ“ ${test.name} added to the test catalogue.`);
     } catch (err) {
       if (stopRejectedWrite(err)) return;
       console.warn('Backend add test fallback:', err);
@@ -1573,7 +1654,7 @@ export function AppProvider({ children }) {
         updated.backendId = backendTest._id;
         updated.id = backendTest._id;
       }
-      setNotice(`✓ ${updated.name} updated successfully.`);
+      setNotice(`âœ“ ${updated.name} updated successfully.`);
     } catch (err) {
       if (stopRejectedWrite(err)) return;
       console.warn('Backend update test fallback:', err);
@@ -1603,7 +1684,7 @@ export function AppProvider({ children }) {
       name;
     try {
       await api.deleteTest(targetId);
-      setNotice(`✓ ${name} removed from the catalogue.`);
+      setNotice(`âœ“ ${name} removed from the catalogue.`);
     } catch (err) {
       if (stopRejectedWrite(err)) return;
       console.warn('Backend delete test fallback:', err);
@@ -1760,14 +1841,14 @@ export function AppProvider({ children }) {
         title: 'Payment complete',
         message:
           prevPaid > 0
-            ? `Due cleared: ₹${collectingNow.toFixed(
+            ? `Due cleared: â‚¹${collectingNow.toFixed(
                 2
               )} collected for ${pName} (${
                 report.number
-              }). Full bill of ₹${numTotal.toFixed(
+              }). Full bill of â‚¹${numTotal.toFixed(
                 2
               )} is now Paid in Full. Tax Invoice is ready to print.`
-            : `Full payment of ₹${collectingNow.toFixed(
+            : `Full payment of â‚¹${collectingNow.toFixed(
                 2
               )} recorded for ${pName} (${
                 report.number
@@ -1777,11 +1858,11 @@ export function AppProvider({ children }) {
     } else {
       setNotice({
         title: 'Partial payment recorded',
-        message: `Partial payment of ₹${collectingNow.toFixed(
+        message: `Partial payment of â‚¹${collectingNow.toFixed(
           2
         )} recorded for ${pName} (${
           report.number
-        }). Remaining due: ₹${newDue.toFixed(
+        }). Remaining due: â‚¹${newDue.toFixed(
           2
         )}. Tax invoice will be generated upon full payment.`,
         type: 'warning',
@@ -1791,12 +1872,17 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     if (!reportPrintMode || !selected) return;
-    printDocument(
-      `SD-Report-${selected.number}${
-        reportPrintMode === 'without' ? '-without-letterhead' : ''
-      }`
-    );
-    setReportPrintMode(null);
+    let active = true;
+    async function printReport() {
+      await awaitReportFonts();
+      if (!active) return;
+      printDocument(
+        "SD-Report-" + selected.number + (reportPrintMode === "without" ? "-without-letterhead" : "")
+      );
+      setReportPrintMode(null);
+    }
+    printReport();
+    return () => { active = false; };
   }, [reportPrintMode, selected]);
 
   const handleLogin = async (event) => {
@@ -2047,6 +2133,7 @@ export function AppProvider({ children }) {
     updateReport,
     finalise,
     openReport,
+    refreshReportDocument,
     openInvoice,
     shareReportPdf,
     printCatalogue,

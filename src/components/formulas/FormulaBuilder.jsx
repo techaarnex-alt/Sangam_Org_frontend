@@ -13,10 +13,14 @@ export default function FormulaBuilder({ record, revision, readOnly, busy, onSav
   const [key, setKey] = useState(record?.key || '');
   const [definition, setDefinition] = useState(() => structuredClone(revision?.definition || blank));
   const [values, setValues] = useState({});
+  const [expected, setExpected] = useState('');
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState('');
   const [testing, setTesting] = useState(false);
   const expression = useRef(null);
+  const expectedMatches = definition.outputType === 'numeric'
+    ? Number.isFinite(Number(expected)) && Number(preview?.value) === Number(expected)
+    : preview?.value === expected.trim();
   const change = (key, value) => setDefinition((current) => ({ ...current, [key]: value }));
   const changeRow = (list, index, patch) => change(list, definition[list].map((row, i) => i === index ? { ...row, ...patch } : row));
   const removeRow = (list, index) => change(list, definition[list].filter((_, i) => i !== index));
@@ -112,8 +116,14 @@ export default function FormulaBuilder({ record, revision, readOnly, busy, onSav
           <input type="number" step="any" value={values[row.variable] ?? ''} onChange={(e) =>
             setValues((previous) => ({ ...previous, [row.variable]: e.target.value }))} />
         </label>)}</div>
+      <label>Expected result
+        <input value={expected} onChange={(event) => setExpected(event.target.value)} />
+      </label>
       {preview && <p role="status">{preview.status}{preview.value !== undefined && preview.value !== '' && ' · ' + preview.value + ' ' + (preview.unit || '')}
         {preview.message && ' · ' + preview.message}</p>}
+      {preview?.status === 'CALCULATED' && expected.trim() && <p role="status">
+        {expectedMatches ? 'Matches expected result.' : 'Differs from expected result.'}
+      </p>}
       {error && <p role="alert">{error}</p>}
       <div className="formula-actions">
         <button type="button" className="secondary" onClick={() => check(false)} disabled={testing}>Validate expression</button>

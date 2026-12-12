@@ -30,10 +30,11 @@ const pageSize = 15;
 const latest = (record) => record.versions.at(-1);
 const statusOf = (record) => record.archivedAt ? 'Archived' : record.activeVersion ? 'Active'
   : latest(record).approvedAt ? 'Approved inactive' : 'Draft';
+const approvedMappings = (record) => (record.usages || []).filter((usage) => usage.approved).length;
 const metrics = {
   Total: () => true, Active: (r) => statusOf(r) === 'Active', Drafts: (r) => statusOf(r) === 'Draft',
   'Pending approval': (r) => !r.archivedAt && !latest(r).approvedAt,
-  Assigned: (r) => r.usages?.length > 0, Unassigned: (r) => !r.usages?.length, Archived: (r) => Boolean(r.archivedAt),
+  Assigned: (r) => approvedMappings(r) > 0, Unassigned: (r) => approvedMappings(r) === 0, Archived: (r) => Boolean(r.archivedAt),
 };
 
 export default function FormulaManagement() {
@@ -215,7 +216,7 @@ export default function FormulaManagement() {
                   <td><strong>{latest(row).definition.name}</strong><small>{row.key}</small></td>
                   <td>{latest(row).definition.category}</td>
                   <td><span className="formula-status" data-status={statusOf(row)}>{statusOf(row)}</span></td>
-                  <td>{row.usages?.length || 0}</td>
+                  <td>{approvedMappings(row)}{row.usages?.some((usage) => usage.draft && !usage.approved) && <small>Assignment draft pending approval</small>}</td>
                   <td><button type="button" className="secondary" onClick={() => {
                     setSelectedId(row._id); setVersionNumber(null); setEditor(''); setHistory(null); setDuplicateKey(null);
                     requestAnimationFrame(() => detailsRef.current?.scrollIntoView({ block: 'nearest' }));
@@ -232,13 +233,16 @@ export default function FormulaManagement() {
         </section>
         {selected && <section ref={detailsRef} className="panel formula-pane formula-details">
           <h2>{revision.definition.name}</h2>
+          {revision.definition.requiredContext && <p role="status">
+            Assignment requires verified {revision.definition.requiredContext === 'urine-specimen' ? 'urine collection details' : 'collection demographics'}.
+          </p>}
           <label>Version history<select value={revision.number} onChange={(e) => { setVersionNumber(Number(e.target.value)); setEditor(''); }}>
             {selected.versions.map((row) => <option key={row.number} value={row.number}>Version {row.number} · {row.approvedAt ? 'Approved' : 'Draft'}</option>)}
           </select></label>
-          {!!selected.usages?.length && <details><summary>Mapped parameters ({selected.usages.length})</summary><ul>
+          {!!selected.usages?.length && <details><summary>Parameter mappings ({approvedMappings(selected)} approved)</summary><ul>
             {selected.usages.map((usage) => <li key={JSON.stringify([usage.testId, usage.parameterId])}>
               <button type="button" className="secondary" onClick={() => setMapping({ ...usage, formulaId: selectedId })}>
-                {usage.testName || usage.testId} · {usage.parameterName || usage.parameterId}
+                {usage.testName || usage.testId} · {usage.parameterName || usage.parameterId}{usage.approved ? ' · Approved' : ' · Draft'}
               </button></li>)}</ul></details>}
           <div className="formula-actions">
             <button type="button" onClick={() => setEditor('view')}><LuCalculator aria-hidden="true" /> View and test</button>

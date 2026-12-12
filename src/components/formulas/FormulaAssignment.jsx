@@ -76,6 +76,7 @@ export default function FormulaAssignment({ formulas, initial, onChange }) {
   const [busy, setBusy] = useState(false);
   const [staged, setStaged] = useState([]);
   const [bulkPreview, setBulkPreview] = useState(null);
+  const [bulkReview, setBulkReview] = useState([]);
   const [saved, setSaved] = useState(false);
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [loadingTests, setLoadingTests] = useState(true);
@@ -155,7 +156,11 @@ export default function FormulaAssignment({ formulas, initial, onChange }) {
   function stage(removing) {
     const label = [test.name, parameters.find((row) => parameterId(row) === target)?.name].filter(Boolean).join(' · ');
     const entry = { testId, parameterId: target, ...draftPayload(removing) };
-    setStaged((previous) => [...previous.filter((row) => row.entry.testId !== testId || row.entry.parameterId !== target), { label, entry }]);
+    const sources = Object.fromEntries((entry.formula?.bindings || []).map((binding) => {
+      const source = binding.sourceType === 'local' && parameters.find((row) => parameterId(row) === binding.parameterId);
+      return [binding.variable, source && [source.name, source.unit].filter(Boolean).join(' · ')];
+    }));
+    setStaged((previous) => [...previous.filter((row) => row.entry.testId !== testId || row.entry.parameterId !== target), { label, entry, sources }]);
     setBulkPreview(null);
   }
 
@@ -167,12 +172,34 @@ export default function FormulaAssignment({ formulas, initial, onChange }) {
       const result = await api.bulkFormulaAssignments(staged.map(({ entry }) => entry), preview);
       if (preview) setBulkPreview(result);
       else {
+        const savedMappings = result.flatMap((receipt) => {
+          const stagedRow = staged.find(({ entry }) =>
+            entry.testId === receipt.testId && entry.parameterId === receipt.parameterId);
+          return stagedRow?.entry.formula ? [{ ...receipt, ...stagedRow, reviewed: false }] : [];
+        });
+        setBulkReview((rows) => [...rows.filter((row) => !result.some((receipt) =>
+          receipt.testId === row.testId && receipt.parameterId === row.parameterId)), ...savedMappings]);
         setStaged([]);
         setBulkPreview(null);
         setTarget('');
         setNotice('Bulk mapping drafts saved. Review and approve each target configuration.');
         onChange();
       }
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  async function approveReviewedMappings() {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const entries = bulkReview.filter((row) => row.reviewed).map(({ testId, parameterId, revision }) =>
+        ({ testId, parameterId, expectedRevision: revision, reviewed: true }));
+      const approved = await api.approveBulkFormulaAssignments(entries);
+      setBulkReview((rows) => rows.filter((row) => !row.reviewed));
+      setNotice('Approved ' + approved.length + ' reviewed mappings.');
+      onChange();
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
@@ -264,6 +291,31 @@ export default function FormulaAssignment({ formulas, initial, onChange }) {
             if (window.confirm('Save the validated mappings as drafts?')) submitBulk(false);
           }}>Save bulk drafts</button>}
         </div>
+      </section>}
+      {!!bulkReview.length && <section>
+        <h3>Review saved assignment drafts</h3>
+        {bulkReview.map((row) => {
+          const assignment = row.entry.formula;
+          const record = formulas.find(({ _id }) => _id === assignment.formulaId);
+          return <fieldset key={JSON.stringify([row.testId, row.parameterId])}>
+            <legend>{row.label}</legend>
+            <p>{record?.key || assignment.formulaId} · v{assignment.version}</p>
+            <ul>{assignment.bindings.map((binding) => <li key={binding.variable}>
+              {binding.variable} → {binding.constant ?? (row.sources[binding.variable] ||
+                [binding.sourceTestId, binding.parameterId || binding.masterTestId].filter(Boolean).join(' · '))}
+            </li>)}</ul>
+            <label><span>Reviewed for clinical approval</span>
+              <input type="checkbox" checked={row.reviewed} disabled={busy} onChange={(event) => {
+                const reviewed = event.target.checked;
+                setBulkReview((rows) => rows.map((item) => item === row ? { ...item, reviewed } : item));
+              }} />
+            </label>
+          </fieldset>;
+        })}
+        <button type="button" disabled={busy || !bulkReview.some((row) => row.reviewed)}
+          onClick={() => {
+            if (window.confirm('Approve the selected, clinically reviewed mappings?')) approveReviewedMappings();
+          }}>Approve reviewed mappings</button>
       </section>}
     </section>
   );

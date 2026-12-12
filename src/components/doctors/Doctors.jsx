@@ -193,7 +193,7 @@ export default function Doctors({
             />
           </label>
         </div>
-        <button>Save doctor</button>
+        <button type="submit" className="doctor-form-submit">Save doctor</button>
       </form>
 
       <section className="panel doctor-directory">

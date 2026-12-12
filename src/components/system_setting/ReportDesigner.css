@@ -1,0 +1,10 @@
+﻿.report-designer > summary { cursor: pointer; font-weight: 700; }
+.report-designer > fieldset { min-width: 0; margin: 14px 0; border: 1px solid #ebe0d1; border-radius: 10px; padding: 12px; }
+.report-design-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; }
+.report-design-toggle, .report-design-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.report-design-toggle input[type='checkbox'] { width: 16px; height: 16px; margin: 0; }
+.report-design-preview { overflow: auto; max-height: 580px; padding: 12px; margin-block: 12px; background: #f7f4ee; }
+.report-design-error { margin: 8px 0; color: #a4192d; }
+.report-design-history { margin-top: 14px; }
+.report-design-history pre { overflow: auto; max-height: 300px; }
+.report-design-interpretations textarea { width: 100%; min-height: 60px; }

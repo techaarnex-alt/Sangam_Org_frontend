@@ -72,7 +72,10 @@ export default function Dashboard() {
           <span className="metric-sub">Final reports released</span>
         </article>
         <article
-          onClick={() => setView('reports')}
+          onClick={() => {
+            window.history.pushState({}, '', '/business');
+            setView('business');
+          }}
           style={{ cursor: 'pointer' }}
           title="View today's revenue report"
         >

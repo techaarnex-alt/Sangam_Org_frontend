@@ -188,3 +188,194 @@
   gap: 12px;
   margin-top: 10px;
 }
+
+.abnormal-settings-header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.abnormal-settings-version {
+  color: #715d48;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.abnormal-settings-grid,
+.abnormal-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.abnormal-settings-grid > fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 15px 16px;
+  border: 1px solid #ebe0d1;
+  border-radius: 12px;
+}
+
+.abnormal-settings-grid legend {
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #2a0f13;
+}
+
+.abnormal-setting-field {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #3f321a;
+}
+
+.abnormal-settings .abnormal-setting-field > :is(input, select),
+.abnormal-color-control {
+  min-height: 38px;
+  width: 100%;
+  margin: 0;
+  padding: 7px 10px;
+  box-sizing: border-box;
+  border: 1px solid #e5dac7;
+  border-radius: 8px;
+  background: white;
+  font: inherit;
+  font-weight: 400;
+  color: #2a0f13;
+}
+
+.abnormal-color-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.abnormal-settings .abnormal-color-control input[type="color"] {
+  width: 29px;
+  height: 26px;
+  margin: 0;
+  padding: 1px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.abnormal-setting-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: #3f321a;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.abnormal-settings .abnormal-setting-toggle input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #a3303f;
+}
+
+.abnormal-settings-grid > fieldset > .abnormal-setting-toggle {
+  margin-bottom: 10px;
+}
+
+.abnormal-switch-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #f2ebe0;
+}
+
+.abnormal-settings-preview {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid #ebe0d1;
+  border-radius: 12px;
+  background: #fdfbf7;
+}
+
+.abnormal-preview-header,
+.abnormal-settings-actions,
+.abnormal-settings-actions > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.abnormal-preview-header h3 {
+  margin: 0;
+  color: #2a0f13;
+  font-size: 14px;
+}
+
+.abnormal-preview-samples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+.abnormal-preview-samples > div {
+  border: 1px solid #f2ebe0;
+  border-radius: 8px;
+  background: white;
+  padding: 9px 10px;
+}
+
+.abnormal-preview-samples dt {
+  font-size: 12px;
+  color: #715d48;
+}
+
+.abnormal-preview-samples dd {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: #2a0f13;
+  overflow-wrap: anywhere;
+}
+
+.abnormal-preview-value {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.abnormal-settings-footer {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.abnormal-settings > .settings-notice-box {
+  margin: 12px 0 0;
+}
+
+@media (max-width: 760px) {
+  .abnormal-settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 420px) {
+  .abnormal-settings {
+    padding: 16px;
+  }
+
+  .abnormal-field-grid {
+    gap: 10px;
+  }
+}

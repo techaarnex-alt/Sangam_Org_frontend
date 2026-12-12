@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   LuGripVertical,
   LuArrowUp,
@@ -9,10 +9,12 @@ import {
   LuCalculator,
 } from 'react-icons/lu';
 import { patientName, date, sortTestsByCatalogueOrder } from '../../utils/helpers';
-import { getResultFlag, qualitativeOptions } from '../../utils/referenceRange';
+import { abnormalPresentation } from '../../utils/abnormalPresentation';
+import { getResultFlag, qualitativeOptions, selectReferenceRange } from '../../utils/referenceRange';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../api';
 import { resultObservation } from './resultObservation';
+import { canPreviewLocally, localFormulaPreview, previewSourceRows, serverPreviewBody } from './localFormulaPreview';
 
 function ManualOverride({ testName, onSet, onClear, applied, disabled }) {
   const [value, setValue] = useState('');
@@ -49,7 +51,12 @@ function ManualOverride({ testName, onSet, onClear, applied, disabled }) {
 
 export default function ResultForm({ report, patient, onFinalise }) {
   const { testGroups, reorderReportTests, currentUser, setData } = useApp();
-  const [calculated, setCalculated] = useState({});
+  const [calculated, setCalculated] = useState(null);
+  const [savedRows, setSavedRows] = useState({});
+  const [clinicalRanges, setClinicalRanges] = useState(null);
+  const [interpretation, setInterpretation] = useState(report.interpretation ?? '');
+  const interpretationEdited = useRef(false);
+  const [previewError, setPreviewError] = useState(null);
   const [calculationMessage, setCalculationMessage] = useState('');
   const [overrides, setOverrides] = useState({});
   const [savingResults, setSavingResults] = useState(false);
@@ -100,6 +107,17 @@ export default function ResultForm({ report, patient, onFinalise }) {
     });
     return initial;
   });
+  const previewRows = useMemo(() => report.tests.map((row) => {
+    const saved = savedRows[row.reportItemId];
+    return saved ? { ...row, value: saved.value, calculation: saved.calculation,
+      calculationOverride: saved.calculationOverride } : row;
+  }), [report.tests, savedRows]);
+  const useLocalPreview = canPreviewLocally(previewRows, overrides);
+  const localResults = useMemo(() => useLocalPreview ? localFormulaPreview(previewRows, valuesMap) : {},
+    [previewRows, valuesMap, useLocalPreview]);
+  const previewSources = useMemo(() => useLocalPreview ? [] : previewSourceRows(previewRows),
+    [previewRows, useLocalPreview]);
+  const previewBody = serverPreviewBody(previewSources, valuesMap);
 
   const updateFieldValue = (key, field, val) => {
     setValuesMap((prev) => ({
@@ -112,25 +130,60 @@ export default function ResultForm({ report, patient, onFinalise }) {
   };
 
   useEffect(() => {
-    if (!report.backendId || !report.tests.some((row) => row.formulaSnapshot)) return;
-    let current = true;
-    setCalculated({});
-    setCalculationMessage('Calculating results…');
+    if (!report.backendId || !previewBody || savingResults || applyingFormulas) return;
+    const controller = new AbortController();
+    setPreviewError(null);
     const timer = setTimeout(async () => {
       try {
-        const items = report.tests.filter((row) => row.reportItemId && !row.formulaSnapshot)
-          .map((row) => resultObservation({ ...row, ...valuesMap[row.reportItemId] }));
-        const preview = await api.previewResults(report.backendId, { items });
-        if (current) {
-          setCalculated(Object.fromEntries(preview.map((item) => [item._id, item])));
-          setCalculationMessage('');
+        const preview = await api.previewResults(report.backendId, JSON.parse(previewBody), controller.signal);
+        if (!controller.signal.aborted) {
+          setCalculated({ body: previewBody, rows: Object.fromEntries(preview.map((item) => [item._id, item])) });
         }
       } catch (err) {
-        if (current) setCalculationMessage(err.message);
+        if (!controller.signal.aborted) setPreviewError({ body: previewBody, message: err.message });
       }
-    }, 300);
-    return () => { current = false; clearTimeout(timer); };
-  }, [report.backendId, report.tests, valuesMap]);
+    }, 500);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [report.backendId, previewBody, savingResults, applyingFormulas]);
+
+  useEffect(() => {
+    if (!report.backendId || !['Draft', 'Pending'].includes(report.status)) return;
+    let current = true;
+    let pending = false;
+    async function refresh() {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const latest = await api.getReport(report.backendId);
+        if (current) {
+          if (!interpretationEdited.current) setInterpretation(latest.interpretation ?? '');
+          setClinicalRanges({
+            id: report.backendId, gender: latest.patientSnapshot?.gender,
+            design: latest.reportDesignSnapshot,
+            items: Object.fromEntries(latest.items.map((row) => [row._id, row])),
+          });
+        }
+      } catch {
+        // Keep the last available preview. Saving still uses server validation.
+      } finally {
+        pending = false;
+      }
+    }
+    refresh();
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('sangam-clinical-configuration') : null;
+    channel?.addEventListener('message', refresh);
+    window.addEventListener('focus', refresh);
+    const timer = setInterval(refresh, 15000);
+    return () => {
+      current = false;
+      clearInterval(timer);
+      channel?.close();
+      window.removeEventListener('focus', refresh);
+    };
+  }, [report.backendId, report.status]);
 
   // Reorder & drag state
   const [dragIndex, setDragIndex] = useState(null);
@@ -233,8 +286,10 @@ export default function ResultForm({ report, patient, onFinalise }) {
     setSavingResults(true);
     setCalculationMessage('');
     try {
-      const result = await api.saveResults(report.backendId, { items: observations().map(resultObservation) });
-      setCalculated(Object.fromEntries(result.items.map((item) => [item._id, item])));
+      const result = await api.saveResults(report.backendId, { items: observations().map(resultObservation), interpretation });
+      const rows = Object.fromEntries(result.items.map((item) => [item._id, item]));
+      setSavedRows(rows);
+      setCalculated(null);
       setOverrides({});
       setCalculationMessage('Draft results saved.');
     } catch (err) { setCalculationMessage(err.message); }
@@ -246,6 +301,7 @@ export default function ResultForm({ report, patient, onFinalise }) {
     const updatedReport = {
       ...report,
       tests: observations(),
+      interpretation,
     };
     onFinalise(updatedReport, event);
   };
@@ -256,6 +312,8 @@ export default function ResultForm({ report, patient, onFinalise }) {
     try {
       const latest = await api.getReport(report.backendId);
       const result = await api.applyApprovedFormulas(report.backendId, { expectedVersion: latest.version });
+      setSavedRows(Object.fromEntries(result.items.map((item) => [item._id, item])));
+      setCalculated(null);
       const items = new Map(result.items.map((row) => [String(row._id), row]));
       const added = report.tests.filter((test) =>
         !test.formulaSnapshot && items.get(String(test.reportItemId))?.formulaSnapshot).length;
@@ -269,6 +327,11 @@ export default function ResultForm({ report, patient, onFinalise }) {
               return row ? {
                 ...test,
                 formulaSnapshot: row.formulaSnapshot,
+                bookedServiceId: row.bookedServiceId,
+                bookableTestId: row.bookableTestId,
+                parameterDefId: row.parameterDefId,
+                specimenContext: row.specimenContext,
+                calculationOverride: row.calculationOverride,
                 resultConfig: row.resultConfig,
                 calculation: row.calculation,
                 optional: row.optional,
@@ -342,6 +405,7 @@ export default function ResultForm({ report, patient, onFinalise }) {
       </button>}
       {mappingMessage && <p role="status">{mappingMessage}</p>}
       {calculationMessage && <p role="status">{calculationMessage}</p>}
+      {previewBody && previewError?.body === previewBody && <p role="status">{previewError.message}</p>}
 
       {/* Reorder Toolbar */}
       <div className="result-order-toolbar">
@@ -403,13 +467,28 @@ export default function ResultForm({ report, patient, onFinalise }) {
           <tbody>
             {orderedRows.map((test, index) => {
               const rowKey = test.reportItemId || test.name;
+              const calculationResult = localResults[rowKey] ||
+                (previewBody ? (calculated?.body === previewBody ? calculated.rows[rowKey] : undefined) : savedRows[rowKey]);
+              const awaitingPreview = Boolean(previewBody && !calculationResult && previewError?.body !== previewBody);
               const pendingFormula = !test.formulaSnapshot && formulaPreviews[rowKey];
               const currentVals = valuesMap[rowKey] || {
                 value: test.value || '',
                 remark: test.remark || '',
               };
-              const flag = getResultFlag(currentVals.value, test.range, test.alertable, patient?.gender);
-              const options = qualitativeOptions(test.range, test.inputType);
+              const observed = test.formulaSnapshot
+                ? overrides[rowKey]?.value ?? calculationResult?.value ?? (previewBody ? '' : test.value ?? '')
+                : currentVals.value;
+              const fresh = clinicalRanges?.id === report.backendId ? clinicalRanges?.items?.[rowKey] : undefined;
+              const gender = fresh ? clinicalRanges.gender : patient?.gender;
+              const range = fresh?.rangeSnapshot ?? test.range;
+              const needsReview = fresh?.referenceRangeReview ?? test.referenceRangeReview;
+              const bounds = fresh ? fresh.referenceBounds : test.referenceBounds;
+              const dropdownOptions = test.resultConfig?.control === 'select'
+                ? (test.resultConfig.options || []).filter((option) => option.isActive)
+                : null;
+              const flag = dropdownOptions ? '' : ['qualitative', 'document', 'multiline'].includes(test.inputType) && bounds ? '' : getResultFlag(observed, range, fresh?.alertableSnapshot ?? test.alertable, gender, test.unit, bounds);
+              const presentation = abnormalPresentation(flag, fresh?.abnormalSettingsSnapshot ?? test.abnormalSettings, 'showEntry');
+              const options = qualitativeOptions(range, test.inputType);
               const isDragging = dragIndex === index;
               const isOver = dragOverIndex === index;
 
@@ -498,20 +577,21 @@ export default function ResultForm({ report, patient, onFinalise }) {
                     )}
                   </td>
                   <td>
-                    <div className="result-observed-field">
-                      {flag && (
+                    <div className={presentation && !presentation.before ? 'result-observed-field result-observed-field-after' : 'result-observed-field'}>
+                      {(presentation || flag === 'A') && (
                         <strong
-                          className="result-range-flag"
+                          className={`result-range-flag result-range-flag-${flag}`}
+                          style={presentation?.flagStyle}
                           title={flag === 'L' ? 'Low' : flag === 'H' ? 'High' : 'Abnormal'}
                         >
-                          {flag}
+                          {presentation?.label || flag}
                         </strong>
                       )}
                       {test.formulaSnapshot ? (
                         <div className="result-calculated-field">
                           <div className="result-formula-control">
                             <input aria-label={test.name + ' calculated result'} readOnly
-                              value={overrides[rowKey]?.value ?? calculated[rowKey]?.value ?? test.value ?? ''} />
+                              value={observed} />
                             {test.formulaSnapshot.definition?.expression && (
                               <span className="result-formula-help">
                                 <button type="button" className="secondary" aria-label={test.name + ' formula'}
@@ -525,7 +605,8 @@ export default function ResultForm({ report, patient, onFinalise }) {
                               </span>
                             )}
                           </div>
-                          <small>{calculated[rowKey]?.calculation?.message || calculated[rowKey]?.calculation?.status || test.calculation?.status || 'Calculated result'}</small>
+                          <small>{awaitingPreview ? 'Calculating result…' :
+                            calculationResult?.calculation?.message || calculationResult?.calculation?.status || test.calculation?.status || 'Calculated result'}</small>
                           {canOverride && <ManualOverride testName={test.name} applied={Boolean(overrides[rowKey])}
                             disabled={savingResults || applyingFormulas}
                             onSet={(override) => setOverrides((rows) => ({ ...rows, [rowKey]: override }))}
@@ -535,6 +616,18 @@ export default function ResultForm({ report, patient, onFinalise }) {
                               return next;
                             })} />}
                         </div>
+                      ) : dropdownOptions ? (
+                        <select
+                          aria-label={test.name + ' result'}
+                          value={currentVals.value}
+                          onChange={(event) => updateFieldValue(rowKey, 'value', event.target.value)}
+                          required={test.resultConfig.required}
+                        >
+                          <option value="">Select result</option>
+                          {currentVals.value && !dropdownOptions.some((option) => option.value === currentVals.value) &&
+                            <option value={currentVals.value} disabled>{currentVals.value}</option>}
+                          {dropdownOptions.map((option) => <option key={option.id} value={option.value}>{option.label}</option>)}
+                        </select>
                       ) : test.testType === 'document' || test.inputType === 'multiline' ? (
                         <textarea
                           name={test.name}
@@ -586,10 +679,10 @@ export default function ResultForm({ report, patient, onFinalise }) {
                   <td>
                     <input
                       name={`${test.name}-range`}
-                      defaultValue={test.range}
-                      placeholder="Reference range"
+                      value={selectReferenceRange(range, gender)}
+                      placeholder={needsReview ? "Review reference range" : "Reference range"}
                       disabled
-                      title="Reference range is configured in test catalogue"
+                      title={needsReview ? "Reference range needs configuration review" : "Reference range is configured in test catalogue"}
                     />
                   </td>
                   <td>
@@ -609,6 +702,35 @@ export default function ResultForm({ report, patient, onFinalise }) {
         </table>
       </div>
 
+      <section className="panel result-interpretation">
+        <label className="form-field">
+          <span className="field-label">Patient-specific interpretation</span>
+          <textarea rows={4} maxLength={4000} value={interpretation} onChange={(event) => {
+            interpretationEdited.current = true;
+            setInterpretation(event.target.value);
+          }} />
+        </label>
+        {Object.values(clinicalRanges?.design?.tests ?? {}).some((entry) => entry.interpretations?.length) && (
+          <label className="form-field">
+            <span className="field-label">Insert an approved interpretation</span>
+            <select value="" onChange={(event) => {
+              const text = event.target.value;
+              if (!text) return;
+              const next = [interpretation.trim(), text].filter(Boolean).join('\n');
+              if (next.length > 4000) {
+                setCalculationMessage('The interpretation exceeds 4,000 characters.');
+                return;
+              }
+              interpretationEdited.current = true;
+              setInterpretation(next);
+            }}>
+              <option value="">Select a preset</option>
+              {[...new Set(Object.values(clinicalRanges.design.tests).flatMap((entry) => entry.interpretations ?? []))]
+                .map((text) => <option key={text} value={text}>{text.length > 100 ? text.slice(0, 100) + '?' : text}</option>)}
+            </select>
+          </label>
+        )}
+      </section>
       <footer
         style={{
           display: 'flex',

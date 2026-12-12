@@ -33,6 +33,11 @@ export default function CategoryInvestigationPicker({
 
   const containerRef = useRef(null);
   const inputRef = useRef(null);
+  const resultsRef = useRef(null);
+
+  useEffect(() => {
+    if (resultsRef.current) resultsRef.current.scrollTop = 0;
+  }, [debouncedSearch, activeCategory]);
 
   useEffect(() => {
     if (!categoryPending) return;
@@ -585,7 +590,7 @@ export default function CategoryInvestigationPicker({
               </div>
             </div>
 
-            <div className="dropdown-items-scroll">
+            <div className="dropdown-items-scroll" ref={resultsRef}>
               {searchPending || categoryPending ? (
                 <div className="dropdown-empty-item" role="status">Updating investigations?</div>
               ) : filteredTests.length > 0 ? (

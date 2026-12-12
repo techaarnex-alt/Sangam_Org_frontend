@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
+import { Oval } from 'react-loader-spinner';
 import { useApp } from '../../context/AppContext';
 import { SAMPLE_TYPES } from '../../constants';
 import { date, patientName } from '../../utils/helpers';
@@ -19,6 +20,21 @@ export default function TestBooking() {
     setBookingFee,
     setView,
   } = useApp();
+  const [creatingDraft, setCreatingDraft] = useState(false);
+  const draftInProgress = useRef(false);
+
+  async function submitDraft(event) {
+    event.preventDefault();
+    if (draftInProgress.current) return;
+    draftInProgress.current = true;
+    setCreatingDraft(true);
+    try {
+      await createReport(event);
+    } finally {
+      draftInProgress.current = false;
+      setCreatingDraft(false);
+    }
+  }
 
   const selectedBookingPatient =
     data.patients.find((p) => p.id === newReportPatientId) ||
@@ -31,8 +47,8 @@ export default function TestBooking() {
           <span className="eyebrow">TEST BOOKING</span>
         </div>
       </header>
-      <form className="panel patient-form" onSubmit={createReport}>
-        <fieldset>
+      <form className="panel patient-form" onSubmit={submitDraft} aria-busy={creatingDraft}>
+        <fieldset disabled={creatingDraft}>
           <legend>Patient and billing</legend>
           <div className="form-grid">
             <label className="wide">
@@ -136,7 +152,7 @@ export default function TestBooking() {
             </label>
           </div>
         </fieldset>
-        <fieldset className="visit-tests">
+        <fieldset className="visit-tests" disabled={creatingDraft}>
           <legend>Select tests for this visit</legend>
           <p className="field-help">
             Choose a panel or category from the groups below to open investigations with rates. A draft report and billing entry will be created from these selections.
@@ -149,7 +165,17 @@ export default function TestBooking() {
             onSelectionChange={(total) => setBookingFee && setBookingFee(total)}
           />
         </fieldset>
-        <button type="submit">Create draft report</button>
+        <div className="test-booking-submit">
+          <button type="submit" disabled={creatingDraft}>Create draft report</button>
+          {creatingDraft && (
+            <div className="test-booking-loading" role="status">
+              <div aria-hidden="true">
+                <Oval width={24} height={24} color="#d9002b" secondaryColor="#f5c4ce" />
+              </div>
+              <span>Creating draft report…</span>
+            </div>
+          )}
+        </div>
       </form>
     </div>
   );

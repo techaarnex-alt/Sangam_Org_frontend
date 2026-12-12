@@ -384,3 +384,10 @@
   flex-wrap: wrap;
   gap: 4px;
 }
+
+.result-range-flag-H { color: #b91c1c; }
+.result-range-flag-L { color: #1d4ed8; }
+
+.result-observed-field-after { grid-template-columns: minmax(0, 1fr) auto; }
+.result-observed-field-after > .result-range-flag { grid-column: 2; grid-row: 1; }
+.result-observed-field-after > :is(input, select, textarea, .result-calculated-field) { grid-column: 1; grid-row: 1; }

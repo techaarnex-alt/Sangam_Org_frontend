@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { DEFAULT_USER } from '../../constants';
 import { api } from '../../api';
 import './Profile.css';
+import ReportBranding from './ReportBranding';
 
 export default function Profile() {
   const { currentUser, setCurrentUser, labProfile, setLabProfile, setNotice } =
@@ -392,6 +393,7 @@ export default function Profile() {
           </div>
         )}
       </section>
+      {currentUser?.role === 'administrator' && <ReportBranding />}
     </div>
   );
 }

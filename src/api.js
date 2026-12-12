@@ -35,15 +35,15 @@ subscribeSession(({ status }) => {
 const publicPaths = new Set(['/health', '/auth/forget-password']);
 
 const sendRequest = async (url, options, sessionPublic, writeKey) => {
-  const { method = 'GET', body, headers = {} } = options;
+  const { method = 'GET', body, headers = {}, signal } = options;
   let response;
   try {
     response = await transport.request({
-      url, method, data: body, sessionPublic,
+      url, method, data: body, sessionPublic, signal,
       headers: { ...headers, ...(writeKey ? { 'Idempotency-Key': writeKey } : {}) },
     });
   } catch (cause) {
-    if (cause.code === 'SESSION_CANCELLED') throw cause;
+    if (cause.code === 'SESSION_CANCELLED' || cause.code === 'ERR_CANCELED') throw cause;
     if (writeKey && (!cause.response || cause.response.status >= 500)) {
       throw Object.assign(new Error('The server could not confirm this change. Check the saved record before submitting again.'), {
         code: 'WRITE_OUTCOME_UNKNOWN', status: cause.response?.status,
@@ -73,7 +73,7 @@ const request = (path, options = {}) => {
   const { method = 'GET', body, headers } = options;
   const sessionPublic = publicPaths.has(path) || (path === '/auth/reset-password' && !body?.oldPassword);
 
-  if (method !== 'GET' && !sessionPublic) {
+  if (method !== 'GET' && !sessionPublic && !options.readOnly) {
     const signature = JSON.stringify([method, url, body]);
     const pending = pendingWrites.get(signature);
     if (pending) return pending;
@@ -166,6 +166,7 @@ export const api = {
 
   // Reports and documents
   getReports: (params) => request('/reports', { params }),
+  getCurrentReportLayout: (reportId) => request('/reports/' + id(reportId) + '/current-layout'),
   getReport: (reportId) => request(`/reports/${id(reportId)}`),
   createReport: (body) => request('/reports', { method: 'POST', body }),
   updateReport: (reportId, body) => request(`/reports/${id(reportId)}`, { method: 'PATCH', body }),
@@ -174,7 +175,9 @@ export const api = {
   reopenReport: (reportId, body) => request(`/reports/${id(reportId)}/reopen`, { method: 'POST', body }),
   reorderReportItems: (reportId, orderedItemIds) => request(`/reports/${id(reportId)}/reorder`, { method: 'PUT', body: { orderedItemIds } }),
   requestReportDocument: (reportId, body = {}) => request(`/reports/${id(reportId)}/documents`, { method: 'POST', body }),
-  previewResults: (reportId, body) => request(`/reports/${id(reportId)}/results/preview`, { method: 'POST', body }),
+  previewResults: (reportId, body, signal) => request(`/reports/${id(reportId)}/results/preview`, {
+    method: 'POST', body, signal, readOnly: true,
+  }),
   applyApprovedFormulas: (reportId, body) => request(`/reports/${id(reportId)}/results/apply-approved-formulas`, { method: 'POST', body }),
   getFormulaPreviews: (reportId) => request(`/reports/${id(reportId)}/results/formula-previews`),
   saveCalculationInputs: (reportId, body) => request(`/reports/${id(reportId)}/results/calculation-inputs`, { method: 'PATCH', body }),
@@ -187,6 +190,13 @@ export const api = {
   getBillingSummary: (params) => request('/billing/summary', { params }),
   getDashboardStats: () => request('/dashboard/stats'),
   getReportNotifications: () => request('/dashboard/report-notifications'),
+  getReportDesign: (testId) => request('/report-design', { params: testId ? { testId } : undefined }),
+  previewReportDesign: (body) => request('/report-design/preview', { method: 'POST', body, readOnly: true }),
+  saveReportDesign: (body) => request('/report-design/draft', { method: 'PUT', body }),
+  discardReportDesign: (body) => request('/report-design/draft', { method: 'DELETE', body }),
+  approveReportDesign: (body) => request('/report-design/approve', { method: 'POST', body }),
+  restoreReportDesign: (body) => request('/report-design/restore', { method: 'POST', body }),
+  getReportBranding: () => request('/laboratory/branding'),
   getLaboratory: () => request('/laboratory'),
   updateLaboratory: (body) => request('/laboratory', { method: 'PATCH', body }),
   getHealth: () => request('/health'),
@@ -208,6 +218,7 @@ export const api = {
   duplicateFormula: (formulaId, body) => request(`/formulas/${id(formulaId)}/duplicate`, { method: 'POST', body }),
   archiveFormula: (formulaId, body) => request(`/formulas/${id(formulaId)}/archive`, { method: 'POST', body }),
   bulkFormulaAssignments: (entries, preview) => request('/formulas/assignments/bulk', { method: 'POST', body: { entries, preview } }),
+  approveBulkFormulaAssignments: (entries) => request('/formulas/assignments/approve-bulk', { method: 'POST', body: { entries } }),
   deleteFormula: (formulaId, body) => request(`/formulas/${id(formulaId)}`, { method: 'DELETE', body }),
   updateFormula: (formulaId, body) => request(`/formulas/${id(formulaId)}`, { method: 'PATCH', body }),
   validateFormulaVersion: (formulaId, body) => request(`/formulas/${id(formulaId)}/validate`, { method: 'POST', body }),
@@ -219,6 +230,14 @@ export const api = {
   restoreFormula: (formulaId, body) => request(`/formulas/${id(formulaId)}/restore`, { method: 'POST', body }),
 
   // Parameter configuration (result controls, options and formula bindings)
+  getAbnormalSettings: () => request('/abnormal-result-settings'),
+  saveAbnormalSettings: (body) => request('/abnormal-result-settings', { method: 'PUT', body }),
+  restoreAbnormalSettings: (body) => request('/abnormal-result-settings/restore', { method: 'POST', body }),
+  previewAbnormalSettings: (body) => request('/abnormal-result-settings/preview', { method: 'POST', body, readOnly: true }),
+  getReferenceRanges: (testId, paramId) => request(parameterPath(testId, paramId, '/reference-ranges')),
+  saveReferenceRanges: (testId, paramId, body) => request(parameterPath(testId, paramId, '/reference-ranges'), { method: 'PUT', body }),
+  previewReferenceRanges: (testId, paramId, body) => request(parameterPath(testId, paramId, '/reference-ranges/preview'), { method: 'POST', body, readOnly: true }),
+  approveReferenceRanges: (testId, paramId, body) => request(parameterPath(testId, paramId, '/reference-ranges/approve'), { method: 'POST', body }),
   getParameterResultConfig: (testId, paramId) => request(parameterPath(testId, paramId, '/result-config')),
   getFormulaSuggestions: (testId, paramId) => request(parameterPath(testId, paramId, '/formula-suggestions')),
   getDependencyCandidates: (testId, paramId, params) => request(parameterPath(testId, paramId, '/dependency-candidates'), { params }),

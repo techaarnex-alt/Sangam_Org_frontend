@@ -94,7 +94,7 @@
 }
 
 .sangam-document .rk-report-paper .rk-patient-box strong {
-  color: var(--sd-teal);
+  /* color: var(--sd-teal); */
   font-size: 10px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -117,7 +117,7 @@
   border-top: 2px solid var(--sd-teal);
   border-bottom: 1px solid var(--sd-teal);
   color: var(--sd-teal-dark);
-  /* Report column headings */
+  /* Report column headings */  
   font: 700 14px / 1.15 var(--sd-sans);
   letter-spacing: 0.07em;
   text-align: center;
@@ -222,7 +222,7 @@
 /* ---- end of report and per-page signatures --------------------------- */
 .sangam-document .rk-end {
   position: absolute !important;
-  top: 223.5mm;
+  top: 230.5mm;
   left: 44mm;
   right: 12mm;
   display: flex;
@@ -383,11 +383,6 @@
   }
 }
 
-/* Report text is rendered at the same readable size in preview and print. */
-.sangam-document .rk-report-paper :is(.rk-patient-box, .rk-patient-box strong, .rk-supplied-table th, .rk-supplied-table td, .rk-supplied-table .test-name, .rk-method, .rk-department, .sangam-interpretation, .rk-end, .sangam-page-signatures, .sangam-page-signatures b, .sangam-page-signatures strong, .sangam-page-signatures span, .sangam-page-signatures small, .sangam-page-number) {
-  font-size: 14px;
-}
-
 .sangam-document .rk-patient-box {
   grid-template-columns: 1fr 1fr;
   column-gap: 3mm;
@@ -421,7 +416,7 @@
 .sangam-document .rk-supplied-table th:nth-child(4) { width: 40%; }
 .sangam-document .rk-supplied-table td { padding-top: 2.5mm; padding-bottom: 2.5mm; }
 .sangam-document .rk-report-paper .rk-method { font-size: 11px; line-height: 1.25; }
-.sangam-document .rk-end { top: 216mm; left: 66mm; right: auto; width: 78mm; }
+.sangam-document .rk-end { top: 230mm; left: 66mm; right: auto; width: 78mm; }
 .sangam-document .sangam-page-signatures { top: 225mm; height: 29mm; }
 .sangam-document .sangam-doctor-signature { max-width: 65mm; }
 .sangam-document .sangam-doctor-signature img { width: 40mm; height: 12mm; }
@@ -452,4 +447,49 @@
 .sangam-document .rk-report-paper .rk-patient-box strong {
   font-size: 10px;
   letter-spacing: 0;
+}
+
+
+.sangam-document .rk-report-paper {
+  padding-top: calc(var(--report-top, 52mm) + var(--report-offset-y, 0mm));
+  padding-left: calc(var(--report-side, 12mm) + var(--report-offset-x, 0mm));
+  padding-right: calc(var(--report-side, 12mm) - var(--report-offset-x, 0mm));
+}
+
+.sangam-document .rk-supplied-table th:first-child { width: var(--report-name-width, 30%); }
+.sangam-document .rk-supplied-table th:nth-child(4) { width: calc(75% - var(--report-name-width, 30%)); }
+
+.sangam-document .rk-supplied-table tbody td {
+  padding-top: var(--report-row-padding, 3.4mm);
+  padding-bottom: var(--report-row-padding, 3.2mm);
+}
+
+.sangam-document .sangam-interpretation p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sangam-document .rk-report-paper > .rk-custom-watermark {
+  position: absolute;
+  inset: 75mm 30mm auto;
+  width: 150mm;
+  height: 135mm;
+  object-fit: contain;
+  opacity: 0.12;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.sangam-document .rk-report-paper > .rk-custom-logo {
+  position: absolute;
+  z-index: 3;
+  top: 10mm;
+  right: 12mm;
+  width: 22mm;
+  height: 22mm;
+  object-fit: contain;
+}
+
+.sangam-document.rk-hide-row-lines .rk-supplied-table tbody td {
+  border-bottom-color: transparent;
 }

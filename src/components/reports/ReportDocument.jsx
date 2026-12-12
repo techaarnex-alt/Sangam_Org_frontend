@@ -1,35 +1,52 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import { abnormalPresentation } from '../../utils/abnormalPresentation';
+import React from 'react';
 import {
   testKey,
   categoryForTest,
   patientName,
-  date,
   numberFrom,
   sortTestsByCatalogueOrder,
 } from '../../utils/helpers';
+import { paginateReport } from '../../utils/reportLayout';
 import './ReportDocument.css';
+import './ReportTypography.css';
+import ReportBarcode from './ReportBarcode';
 
-// Rows per printed page - same as the existing Sangam report.
-const PAGE_SIZE = 7;
+function reportAsset(value, fallback) {
+  const asset = value || fallback;
+  return asset.startsWith('/') && !asset.startsWith('//') ? import.meta.env.BASE_URL + asset.slice(1) : asset;
+}
 
-// Fit complete text on a single line without spilling into the next column.
-function FitLine({ children, className = '' }) {
-  const box = useRef(null);
-  useLayoutEffect(() => {
-    const fit = () => {
-      const el = box.current;
-      if (!el || !el.firstElementChild) return;
-      const text = el.firstElementChild;
-      text.style.transform = 'none';
-      const scale = Math.min(1, el.clientWidth / (text.scrollWidth || 1));
-      text.style.transform = `scaleX(${scale})`;
-    };
-    fit();
-    const observer = new ResizeObserver(fit);
-    if (box.current) observer.observe(box.current);
-    return () => observer.disconnect();
-  }, [children]);
-  return <span ref={box} className={`report-fit-line ${className}`}><span>{children}</span></span>;
+function ReportLetterhead({ asset }) {
+  const original = reportAsset(undefined, '/report.jpeg');
+  return (
+    <img
+      className="rk-print-stationery"
+      src={reportAsset(asset, '/report.jpeg')}
+      onError={(event) => {
+        const image = event.currentTarget;
+        if (image.getAttribute('src') !== original) image.src = original;
+      }}
+      alt=""
+      aria-hidden="true"
+    />
+  );
+}
+
+function titleCaseName(value) {
+  return value.toLocaleLowerCase().replace(/(^|[^\p{L}])(\p{L})/gu, (_, gap, letter) => gap + letter.toLocaleUpperCase());
+}
+
+function PatientField({ label, value, name = false }) {
+  const text = String(value ?? '');
+  const content = name
+    ? titleCaseName(text)
+    : text.split(/(\d+)/).map((part, index) => index % 2 ? <span className="rk-patient-digits" key={index}>{part}</span> : part);
+  return <p>
+    <strong>{label}</strong>
+    <span className="rk-patient-separator" aria-hidden="true">:</span>
+    <span className={name ? "rk-patient-name" : "rk-patient-value"}>{content}</span>
+  </p>;
 }
 
 // HIGH / LOW flag for a result value against its reference range.
@@ -61,6 +78,7 @@ const statusFor = (value, range) => {
 };
 
 const resultClass = (test) => {
+  if (test.resultFlag != null) return 'sangam-result-normal';
   if (test.alertable === false || numberFrom(test.value) === null) {
     return 'sangam-result-normal';
   }
@@ -69,15 +87,29 @@ const resultClass = (test) => {
   return `sangam-result-abnormal sangam-result-${status}`;
 };
 
+function ReportResultValue({ test, final, showFinalFlags }) {
+  const presentation = final && showFinalFlags === false
+    ? null
+    : abnormalPresentation(test.resultFlag, test.abnormalSettings, final ? 'showFinal' : 'showPreview');
+  const value = test.value === '' || test.value == null ? '?' : test.value;
+  return <span className="rk-result-text">
+    {presentation?.before && <span className="rk-result-flag">{presentation.label}</span>}
+    <span className="rk-observed-value">{value}</span>
+    {presentation && !presentation.before && <span className="rk-result-flag">{presentation.label}</span>}
+  </span>;
+}
+
 export default function ReportDocument({
   report,
-  patient,
+  patient: registeredPatient,
   testGroups = [],
   labProfile = {},
   withoutLetterhead = false,
   pdfExport = false,
+  hideRowLines = false,
 }) {
-  if (!report || !patient) return null;
+  if (!report || !registeredPatient) return null;
+  const patient = { ...registeredPatient, ...report.patientSnapshot };
 
   const rawRows = report.tests || [];
   const groupsList =
@@ -108,58 +140,38 @@ export default function ReportDocument({
     return 'Clinical Pathology';
   };
 
-  // Consecutive rows of one department form a section; a section is split in
-  // pages of PAGE_SIZE rows ("· CONTINUED" on every page after the first).
-  const sections = [];
-  effectiveRows.forEach((test) => {
-    const department = getDepartment(test);
-    const last = sections[sections.length - 1];
-    if (last && last.department === department) last.tests.push(test);
-    else sections.push({ department, tests: [test] });
-  });
+  const design = report.reportDesignSnapshot;
+  const assets = design?.assets;
+  const layout = design?.modes?.[withoutLetterhead ? 'without' : 'with'];
+  const pages = paginateReport(effectiveRows, getDepartment, design, layout, report.interpretation);
+  const layoutStyle = layout && {
+    '--report-top': layout.top + 'mm', '--report-side': layout.side + 'mm',
+    '--report-offset-x': layout.x + 'mm', '--report-offset-y': layout.y + 'mm',
+    '--report-row-padding': layout.rowPadding + 'mm',
+    '--report-name-width': layout.nameWidth + '%',
+  };
 
-  const pages = [];
-  sections.forEach(({ department, tests }) => {
-    for (let i = 0; i < tests.length;) {
-      let end = i;
-      let used = 0;
-      while (end < tests.length && end - i < PAGE_SIZE) {
-        const test = tests[end];
-        const lines = Math.max(1, Math.ceil(String(test.name || '').length / 32), Math.ceil(String(test.range || '').length / 40));
-        if (end > i && used + lines > PAGE_SIZE) break;
-        used += lines;
-        end += 1;
-      }
-      pages.push({
-        rows: tests.slice(i, end),
-        title:
-          `${department}`.toUpperCase() + (i > 0 ? ' · CONTINUED' : ''),
-        groupEnd: end >= tests.length,
-      });
-      i = end;
-    }
-  });
-  if (!pages.length) {
-    pages.push({ rows: [], title: 'CLINICAL PATHOLOGY', groupEnd: true });
-  }
-
-  const signatory =
-    labProfile.authorisedSignatory || 'Dr. Abha Mishra, MBBS, MD, PATH';
-  const [signatoryName, ...signatoryRest] = signatory.split(',');
-  const signatoryQualification = signatoryRest.join(',').trim() || 'MBBS, MD, PATH';
-  const ageLine = `${patient.age || ''} ${(patient.ageUnit || 'years').toLowerCase()}`.trim();
-  const gender = String(patient.gender || '').toUpperCase();
+  const signatoryName = 'Dr. Abha Mishra';
+  const signatoryQualification = 'MBBS, MD, PATH';
+  const configuredSignatory = assets?.authorisedSignatory || labProfile.authorisedSignatory || '';
+  const configuredName = configuredSignatory.split(/,|\r?\n/, 1)[0].trim();
+  const signatureAsset = /^(?:Dr\.?\s+)?Abha\s+Mishra$/i.test(configuredName)
+    ? assets?.signatureAssetUrl
+    : undefined;
+  const ageUnit = String(patient.ageUnit || 'Years');
+  const ageLine = patient.age == null ? '' : `${patient.age} ${ageUnit.charAt(0).toUpperCase() + ageUnit.slice(1).toLowerCase()}`;
+  const gender = String(patient.gender ?? '').toUpperCase();
   const sample = report.sampleType || patient.sampleType || 'Blood';
 
   return (
     <div
       id="rkPrintArea"
+      style={layoutStyle}
       className={`report-stack sangam-document ${
         withoutLetterhead ? 'without-letterhead' : ''
-      } ${pdfExport ? 'pdf-export' : ''}`}
+      } ${pdfExport ? 'pdf-export' : ''} ${hideRowLines ? 'rk-hide-row-lines' : ''}`}
     >
       {pages.map((page, index) => {
-        const final = index === pages.length - 1;
         const classes = [
           'rk-report-paper',
           'rk-supplied',
@@ -170,50 +182,42 @@ export default function ReportDocument({
         ]
           .filter(Boolean)
           .join(' ');
+        const pageStyle = {
+          '--report-row-padding': page.rowPadding == null ? undefined : page.rowPadding + 'mm',
+        };
         return (
-          <article key={index} className={classes} data-rk-paginated="true">
-            {!withoutLetterhead && (
-              <img
-                className="rk-print-stationery"
-                src={`${import.meta.env.BASE_URL}report.jpeg`}
-                alt=""
-                aria-hidden="true"
-              />
-            )}
+          <article key={index} className={classes} style={pageStyle} data-rk-paginated="true">
+            {!withoutLetterhead && <ReportLetterhead asset={assets?.letterheadAssetUrl} />}
+            {layout?.showWatermark !== false && assets?.watermarkAssetUrl &&
+              <img className="rk-custom-watermark" src={reportAsset(assets.watermarkAssetUrl, '')} alt="" aria-hidden="true" />}
+            {layout?.showLogo && <img className="rk-custom-logo" src={reportAsset(assets?.logoAssetUrl, '/sangam-logo.jpg')} alt="" />}
             <section className="rk-patient-box">
               <div>
-                <p>
-                  <strong>Patient ID</strong><FitLine>: {patient.id}</FitLine>
-                </p>
-                <p>
-                  <strong>Patient Name</strong><FitLine>: {patientName(patient)}</FitLine>
-                </p>
-                <p>
-                  <strong>Referred By</strong><FitLine>: {patient.reference || 'Self'}</FitLine>
-                </p>
-                <p>
-                  <strong>Collected By</strong><FitLine>: {report.collectedBy || 'Self'}</FitLine>
-                </p>
+                <PatientField label="Patient ID" value={patient.patientNumber || patient.id || report.patientId} />
+                <PatientField label="Patient Name" value={patientName(patient).trim()} name />
+                <PatientField label="Mobile No" value={patient.mobile} />
+                <PatientField label="Age / Gender" value={[ageLine, gender].filter(Boolean).join(" / ")} />
+                <PatientField label="Referred By" value={patient.reference || "Self"} />
               </div>
               <div>
-                <p>
-                  <strong>Date of Collection</strong><FitLine>: {report.collectedOn || report.createdOn || date()}</FitLine>
-                </p>
-                <p>
-                  <strong>Age / Gender</strong><FitLine>: {ageLine} / {gender}</FitLine>
-                </p>
-                <p>
-                  <strong>Date of Printed</strong><FitLine>: {date()}</FitLine>
-                </p>
+                <PatientField label="Report No." value={report.number || report.reportNumber} />
+                <PatientField label="Reported On" value={report.reportedOn} />
+                <PatientField label="Sample Type" value={sample} />
+                <PatientField label="Address" value={patient.address} />
+                <ReportBarcode number={report.number || report.reportNumber} />
               </div>
             </section>
-            <table className="rk-supplied-table">
+            <div className="rk-report-title">
+              <h2>Laboratory Examination Report</h2>
+              <span>{report.status === 'Final' ? 'Verified Laboratory Result' : 'Draft Laboratory Result'}</span>
+            </div>
+            {(page.rows.length > 0 || !page.interpretation) && <table className="rk-supplied-table">
               <thead>
                 <tr>
-                  <th><FitLine>Test Description</FitLine></th>
-                  <th><FitLine>Observe Value</FitLine></th>
-                  <th><FitLine>Units</FitLine></th>
-                  <th><FitLine>Biological Reference Range</FitLine></th>
+                  <th>Test Description</th>
+                  <th>Value</th>
+                  <th>Units</th>
+                  <th>Biological Reference Range</th>
                 </tr>
               </thead>
               <tbody>
@@ -222,45 +226,51 @@ export default function ReportDocument({
                     <div className="rk-department">{page.title}</div>
                   </td>
                 </tr>
-                {page.rows.map((test) => (
-                  <tr key={test.id || test.name}>
-                    <td>
-                      <FitLine className="test-name">
-                        {String(test.name || '').toUpperCase()}
-                      </FitLine>
-                    </td>
-                    <td className={resultClass(test)}>
-                      <FitLine>{test.value || '—'}</FitLine>
-                    </td>
-                    <td><FitLine>{test.unit}</FitLine></td>
-                    <td><FitLine>{test.range}</FitLine></td>
-                  </tr>
-                ))}
+                {page.rows.map((test) => {
+                  const legacyClass = resultClass(test);
+                  const abnormal = ["H", "L"].includes(test.resultFlag) || legacyClass.includes("sangam-result-abnormal");
+                  const narrative = ["multiline", "document", "textarea"].includes(test.inputType) ||
+                    ["textarea", "document"].includes(test.resultConfig?.control) || /[\r\n]/.test(String(test.value ?? ""));
+                  const wraps = narrative || [test.range, test.remark, test.method].some((text) => /[\r\n]/.test(String(text ?? "")));
+                  const classes = [abnormal && "rk-abnormal-row", wraps && "rk-wrapped-row"].filter(Boolean).join(" ");
+                  return <React.Fragment key={test.reportItemId || test.id || test.name}>
+                    <tr className={classes}>
+                      <td>
+                        <span className="test-name">{String(test.name || "").toUpperCase()}</span>
+                        {test.method && <span className="rk-method">{test.method}</span>}
+                        {test.remark && <span className="rk-method rk-remark">{test.remark}</span>}
+                      </td>
+                      <td className={legacyClass}>
+                        {!narrative && <ReportResultValue test={test} final={report.status === "Final"} showFinalFlags={report.showFinalFlags} />}
+                      </td>
+                      <td>{test.unit}</td>
+                      <td className="rk-reference-range">{test.range}</td>
+                    </tr>
+                    {narrative && <tr className="rk-narrative-row"><td colSpan="4">{test.value}</td></tr>}
+                  </React.Fragment>;
+                })}
               </tbody>
-            </table>
-            {final && report.interpretation ? (
-              <p className="sangam-interpretation">{report.interpretation}</p>
+            </table>}
+            {page.interpretation ? (
+              <section className="sangam-interpretation"><strong>Interpretation</strong><p>{page.interpretation}</p></section>
             ) : null}
             <footer className="sangam-page-signatures">
-              <div className="sangam-incharge-signature">
+              {layout?.showSignature !== false && <div className="sangam-incharge-signature">
                 <span
                   className="sangam-signature-line"
                   aria-label="Pathology in-charge signature"
                 />
                 <b>Pathology Incharge</b>
                 <span>Signature</span>
-              </div>
+              </div>}
               <div className="sangam-page-number">
                 Page {index + 1} of {pages.length}
               </div>
               <div className="sangam-doctor-signature">
-                <span className="sangam-authorised-label">
-                  Authorised pathologist signature
-                </span>
-                <img
-                  src={`${import.meta.env.BASE_URL}doctor-signature-transparent.png`}
+                {layout?.showSignature !== false && <img
+                  src={reportAsset(signatureAsset, '/doctor-signature-transparent.png')}
                   alt={`${signatoryName} signature`}
-                />
+                />}
                 <b>Pathologist</b>
                 <strong>{signatoryName}</strong>
                 <span>{signatoryQualification}</span>

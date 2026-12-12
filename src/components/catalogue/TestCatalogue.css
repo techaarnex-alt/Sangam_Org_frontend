@@ -1527,3 +1527,55 @@ button.category-nav-tab.active .category-nav-subbadge {
 .reorder-mini-group { display: flex; align-items: center; gap: 4px; }
 .parameter-drag-handle { display: inline-flex; cursor: grab; }
 .parameter-drag-handle:active { cursor: grabbing; }
+
+.catalogue-dropdown-editor {
+  margin: 16px 0;
+  padding: 14px 16px;
+  border: 1px solid #ebe0d1;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.catalogue-dropdown-editor summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.catalogue-dropdown-editor > .form-field {
+  max-width: 420px;
+  margin-top: 12px;
+}
+
+.catalogue-dropdown-editor fieldset {
+  min-width: 0;
+  padding: 12px;
+  margin: 12px 0 0;
+}
+
+.catalogue-dropdown-option,
+.catalogue-dropdown-actions,
+.catalogue-dropdown-toggle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.catalogue-dropdown-option {
+  margin-top: 8px;
+}
+
+.catalogue-dropdown-option .form-field {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+.catalogue-dropdown-toggle input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.catalogue-dropdown-actions {
+  margin-top: 12px;
+}

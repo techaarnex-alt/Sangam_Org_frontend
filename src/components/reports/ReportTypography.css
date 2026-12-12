@@ -1,0 +1,272 @@
+﻿@font-face {
+  font-family: "Playfair Display";
+  src: url("./fonts/PlayfairDisplay-VariableFont_wght.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Playfair Display";
+  src: url("./fonts/PlayfairDisplay-Italic-VariableFont_wght.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+.sangam-document {
+  --report-serif: "Playfair Display", Georgia, serif;
+  --report-name-serif: "Times New Roman", Times, serif;
+  --report-ink: #253A58;
+  --report-heading: #1E3A8A;
+  font: 400 10px Arial, Helvetica, sans-serif;
+  color: var(--report-ink);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.sangam-document .rk-report-paper .rk-patient-box,
+.sangam-document .rk-report-paper .rk-patient-box strong {
+  font: 400 14px / 1.45 var(--report-serif);
+  font-optical-sizing: auto;
+  color: #000000;
+  text-align: left;
+}
+
+.sangam-document .rk-patient-box p {
+  white-space: normal;
+  align-items: start;
+}
+
+.sangam-document .rk-report-paper .rk-patient-box strong {
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.sangam-document :is(.rk-patient-value, .rk-patient-name) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.sangam-document .rk-patient-box .rk-patient-name {
+  font: 700 14px / 1.45 var(--report-name-serif);
+  color: #000000;
+}
+
+.sangam-document .rk-patient-digits {
+  font: 400 14px / 1.45 var(--sd-sans);
+  letter-spacing: normal;
+}
+
+.sangam-document .rk-barcode-number {
+  font: 400 8px / 1 var(--sd-sans);
+  color: #000000;
+  letter-spacing: normal;
+  text-align: center;
+}
+
+.sangam-document .rk-report-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.sangam-document .rk-report-title h2 {
+  margin: 0;
+  font: 700 14px var(--sd-sans);
+  color: var(--report-heading);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-align: left;
+}
+
+.sangam-document .rk-report-title > span {
+  font: 400 9px var(--sd-sans);
+  color: #63789F;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-align: right;
+}
+
+.sangam-document .rk-report-paper .rk-department {
+  font: 800 11px var(--sd-sans);
+  color: var(--report-heading);
+  letter-spacing: 0.03em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.sangam-document.without-letterhead .rk-report-paper .rk-department {
+  font-size: 10.5px;
+}
+
+.sangam-document .rk-report-paper .rk-supplied-table th {
+  font: 700 9.5px / 1.15 var(--sd-sans);
+  color: var(--report-ink);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.sangam-document .rk-report-paper .rk-supplied-table :is(td, .test-name) {
+  font: 400 13px / normal var(--sd-sans);
+  color: var(--report-ink);
+  letter-spacing: normal;
+  vertical-align: middle;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+.sangam-document .rk-report-paper .rk-supplied-table .test-name {
+  color: #000000;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  text-align: left;
+}
+
+.sangam-document .rk-report-paper .rk-supplied-table .rk-observed-value {
+  letter-spacing: 0.015em;
+}
+
+.sangam-document .rk-report-paper .rk-supplied-table .rk-abnormal-row .test-name {
+  color: #111827;
+  font-weight: 700;
+}
+
+.sangam-document .rk-report-paper .rk-abnormal-row .rk-observed-value {
+  color: #000000;
+  font-weight: 700;
+}
+
+.sangam-document .rk-result-text {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+}
+
+.sangam-document .rk-result-flag {
+  font: 700 10px / normal var(--sd-sans);
+  color: var(--report-ink);
+  text-align: center;
+}
+
+.sangam-document .rk-reference-range,
+.sangam-document .rk-report-paper .rk-supplied-table .rk-method {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sangam-document .rk-report-paper .rk-supplied-table .rk-method {
+  display: block;
+  font: 400 9px / normal var(--sd-sans);
+  color: #6A7C99;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+.sangam-document .rk-report-paper .rk-supplied-table .rk-abnormal-row .rk-method {
+  color: #4D5D76;
+}
+
+.sangam-document .rk-report-paper .rk-supplied-table .rk-narrative-row td,
+.sangam-document .rk-report-paper .sangam-interpretation {
+  font: 400 10px / normal var(--sd-sans);
+  color: var(--report-ink);
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sangam-document .rk-report-paper .rk-end {
+  font: 700 8px var(--sd-sans);
+  color: #60728E;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.sangam-document .rk-report-paper .sangam-doctor-signature {
+  line-height: 1.28;
+}
+
+.sangam-document.without-letterhead .rk-report-paper .sangam-doctor-signature {
+  line-height: 1.22;
+}
+
+.sangam-document .rk-report-paper .sangam-doctor-signature b {
+  font-family: var(--sd-sans);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: inherit;
+  color: #273B61;
+  letter-spacing: normal;
+  text-transform: uppercase;
+}
+
+.sangam-document .rk-report-paper .sangam-doctor-signature :is(strong, span:not(.sangam-authorised-label)) {
+  font-family: var(--sd-sans);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: inherit;
+  color: #273B61;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.sangam-document .rk-report-paper .sangam-doctor-signature .sangam-authorised-label {
+  font-family: var(--sd-sans);
+  font-size: 8px;
+  font-weight: 400;
+  line-height: inherit;
+  color: var(--report-ink);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.sangam-document .rk-report-paper .sangam-page-number {
+  font: 400 9px var(--sd-sans);
+  color: #4B5D78;
+  letter-spacing: 0.02em;
+  text-align: center;
+  text-transform: none;
+}
+
+/* Wrapped results need less internal cell space to keep fixed-page signatures clear. */
+.sangam-document .rk-supplied-table tbody :is(.rk-wrapped-row, .rk-narrative-row) td {
+  padding-block: 1.2mm;
+}
+
+.sangam-document .rk-patient-box p,
+.sangam-document .rk-patient-box > div:last-child p {
+  grid-template-columns: 41mm 5px minmax(0, 1fr);
+  column-gap: 1mm;
+}
+
+.sangam-document .rk-patient-separator {
+  font-family: var(--sd-sans);
+}
+
+.sangam-document .rk-patient-barcode {
+  display: grid;
+  justify-items: stretch;
+  width: min(58mm, 100%);
+  margin-top: 1mm;
+}
+
+.sangam-document .rk-patient-barcode svg {
+  display: block;
+  width: 100%;
+  height: 26px;
+}
