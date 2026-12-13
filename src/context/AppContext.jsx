@@ -1904,7 +1904,7 @@ export function AppProvider({ children }) {
       setAuthLoading(true);
       await api.login(username, password);
       setLoginError('');
-      setNotice('Signed in to New Sangam Diagnostic Centre.');
+      setNotice({ type: 'success', title: 'Signed in', message: 'New Sangam Diagnostic Centre' });
     } catch (err) {
       setLoginError(err.message || 'Invalid username or password');
     } finally {
