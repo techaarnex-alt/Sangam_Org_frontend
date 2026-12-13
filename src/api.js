@@ -184,6 +184,7 @@ export const api = {
   getDocumentDownload: (documentId) => request(`/documents/${id(documentId)}/download`),
 
   // Billing, laboratory, dashboard and health
+  getBusiness: (params) => request('/billing/business', { params }),
   getInvoices: (params) => request('/invoices', { params }),
   createInvoice: (body) => request('/invoices', { method: 'POST', body }),
   recordPayment: (invoiceId, body) => request(`/invoices/${id(invoiceId)}/payments`, { method: 'POST', body }),

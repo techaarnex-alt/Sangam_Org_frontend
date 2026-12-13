@@ -36,7 +36,7 @@ const resourcesByView = {
   preview: ['patients', 'reports', 'groups'],
   invoice: ['patients', 'reports'],
   doctors: ['doctors', 'reports'],
-  business: ['reports'],
+  business: [],
 };
 
 const fetchResource = {
@@ -1804,17 +1804,20 @@ export function AppProvider({ children }) {
         const invoices = await api.getInvoices({
           reportId: report.backendId || report.id,
         });
-        if (Array.isArray(invoices) && invoices.length) {
-          await api.recordPayment(invoices[0]._id, {
-            amount: collectingNow,
-            method: paymentMethod,
-            discount: numDiscount,
-          });
-        }
+        if (!invoices?.[0]?._id) throw new Error('No invoice found for this report.');
+        await api.recordPayment(invoices[0]._id, {
+          amount: collectingNow,
+          method: paymentMethod,
+          discount: numDiscount,
+        });
       } catch (err) {
         if (stopRejectedWrite(err)) return;
-      console.warn('Backend payment recording fallback:', err);
+        alert(err.message || 'Payment could not be saved.');
+        return;
       }
+    } else {
+      alert('Please sync this report before collecting payment.');
+      return;
     }
 
     save((current) => ({
