@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   LuGripVertical,
-  LuArrowUp,
-  LuArrowDown,
   LuSave,
   LuCheck,
   LuCircleAlert,
@@ -24,7 +22,7 @@ function ManualOverride({ testName, onSet, onClear, applied, disabled }) {
 
   return (
     <details className="result-manual-override">
-      <summary>Manual override</summary>
+      <summary tabIndex={-1}>Manual override</summary>
       <div className="result-manual-override-fields" onKeyDown={(event) => {
         if (event.key === 'Enter' && event.target.tagName === 'INPUT') event.preventDefault();
       }}>
@@ -193,19 +191,6 @@ export default function ResultForm({ report, patient, onFinalise }) {
   const [savingOrder, setSavingOrder] = useState(false);
   const [orderError, setOrderError] = useState('');
   const [orderSuccess, setOrderSuccess] = useState(false);
-
-  const moveRow = (index, delta) => {
-    const target = index + delta;
-    if (target < 0 || target >= orderedRows.length) return;
-    const next = [...orderedRows];
-    const temp = next[index];
-    next[index] = next[target];
-    next[target] = temp;
-    setOrderedRows(next);
-    setIsDirtyOrder(true);
-    setOrderError('');
-    setOrderSuccess(false);
-  };
 
   const handleDragStart = (e, index) => {
     setDragIndex(index);
@@ -408,7 +393,7 @@ export default function ResultForm({ report, patient, onFinalise }) {
       {/* Reorder Toolbar */}
       <div className="result-order-toolbar">
         <p className="reorder-instructions">
-          <LuGripVertical /> Drag rows or use arrows to adjust investigation sequence for results and report.
+          <LuGripVertical /> Drag rows to change the investigation order in results and the report.
         </p>
         <div className="order-actions-group">
           {orderSuccess && (
@@ -513,33 +498,13 @@ export default function ResultForm({ report, patient, onFinalise }) {
                         <LuGripVertical />
                       </span>
                       <span className="row-order-badge">#{index + 1}</span>
-                      <div className="row-arrow-buttons">
-                        <button
-                          type="button"
-                          className="row-arrow-btn"
-                          disabled={index === 0}
-                          onClick={() => moveRow(index, -1)}
-                          title="Move up"
-                        >
-                          <LuArrowUp />
-                        </button>
-                        <button
-                          type="button"
-                          className="row-arrow-btn"
-                          disabled={index === orderedRows.length - 1}
-                          onClick={() => moveRow(index, 1)}
-                          title="Move down"
-                        >
-                          <LuArrowDown />
-                        </button>
-                      </div>
                     </div>
                   </td>
                   <td>
                     <b>{test.name}</b>
                     {pendingFormula && !pendingFormula.canApply && (
                       <span className="result-formula-help result-formula-pending">
-                        <button type="button" className="secondary" aria-label={test.name + ' formula configuration'}
+                        <button type="button" className="secondary" tabIndex={-1} aria-label={test.name + ' formula configuration'}
                           aria-describedby={'formula-pending-' + rowKey}>
                           <LuCalculator aria-hidden="true" />
                         </button>
@@ -590,11 +555,11 @@ export default function ResultForm({ report, patient, onFinalise }) {
                       {test.formulaSnapshot ? (
                         <div className="result-calculated-field">
                           <div className="result-formula-control">
-                            <input aria-label={test.name + ' calculated result'} readOnly
+                            <input aria-label={test.name + ' calculated result'} readOnly tabIndex={-1}
                               value={observed} />
                             {test.formulaSnapshot.definition?.expression && (
                               <span className="result-formula-help">
-                                <button type="button" className="secondary" aria-label={test.name + ' formula'}
+                                <button type="button" className="secondary" tabIndex={-1} aria-label={test.name + ' formula'}
                                   aria-describedby={'formula-' + rowKey}>
                                   <LuCalculator aria-hidden="true" />
                                 </button>
