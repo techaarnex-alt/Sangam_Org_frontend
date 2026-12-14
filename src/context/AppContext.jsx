@@ -487,11 +487,11 @@ export function AppProvider({ children }) {
     return false;
   };
 
-  const loadResource = (key) => {
+  const loadResource = (key, refresh = false) => {
     const pending = resourceRequests.current.get(key);
     if (pending) return pending;
     const loadedAt = resourceLoadedAt.current.get(key);
-    if (loadedAt !== undefined && Date.now() - loadedAt < DATA_FRESHNESS_MS) return;
+    if (!refresh && loadedAt !== undefined && Date.now() - loadedAt < DATA_FRESHNESS_MS) return;
 
     const generation = sessionGeneration.current;
     setResourceStatus((status) => ({ ...status, [key]: 'loading' }));
@@ -521,7 +521,10 @@ export function AppProvider({ children }) {
 
   const viewResources = resourcesByView[view] || [];
   const requiredResources = currentUser ? viewResources : ['user', ...viewResources];
-  const loadViewData = () => requiredResources.forEach(loadResource);
+  const loadViewData = () => requiredResources.forEach((key) => {
+    // Refresh balances on billing entry, even when another view cached reports.
+    loadResource(key, view === 'billing' && key === 'reports');
+  });
 
   useEffect(() => {
     if (!loggedIn) return;

@@ -18,12 +18,6 @@
   /* Printed-report typography standard.  The laboratory name is part of the
      supplied letterhead artwork; all generated report text uses Arial. */
   font-family: var(--sd-sans);
-  page: sangam-report;
-}
-
-@page sangam-report {
-  size: A4 portrait;
-  margin: 0;
 }
 
 .sangam-document .rk-report-paper {
@@ -36,13 +30,6 @@
   overflow: hidden;
   background: #fff;
   box-shadow: 0 12px 28px rgba(30, 57, 111, 0.14);
-  break-after: page;
-  page-break-after: always;
-}
-
-.sangam-document .rk-report-paper:last-child {
-  break-after: auto;
-  page-break-after: auto;
 }
 
 .sangam-document .rk-print-stationery {
@@ -294,7 +281,7 @@
 
 .sangam-document .sangam-doctor-signature {
   position: absolute;
-  right: 0;
+  right: 15mm;
   top: 0;
   text-align: right;
   line-height: 1.25;
@@ -364,6 +351,12 @@
 
 /* ---- print ----------------------------------------------------------- */
 @media print {
+  /* Use the global A4 page and paginate only the report sheets. */
+  :is(.app-shell, .workspace, .workspace-content):has(.preview-container .sangam-document),
+  .preview-container:has(> .sangam-document) {
+    display: contents !important;
+  }
+
   .sangam-document {
     width: 210mm;
     margin: 0;
@@ -371,13 +364,21 @@
   }
 
   .sangam-document .rk-report-paper {
+    /* Allow for printer rounding at the bottom of an A4 sheet. */
+    height: 296.5mm;
     margin: 0;
     box-shadow: none;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
 
+  .sangam-document .rk-report-paper + .rk-report-paper {
+    page-break-before: always;
+    break-before: page;
+  }
+
   .sangam-document .rk-print-stationery {
+    height: 100%;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

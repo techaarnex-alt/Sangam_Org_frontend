@@ -7,6 +7,7 @@ import {
   LuCheck,
   LuCircleAlert,
   LuCalculator,
+  LuFileText,
 } from 'react-icons/lu';
 import { patientName, date, sortTestsByCatalogueOrder } from '../../utils/helpers';
 import { abnormalPresentation } from '../../utils/abnormalPresentation';
@@ -396,9 +397,6 @@ export default function ResultForm({ report, patient, onFinalise }) {
           <span className="status draft">Draft</span>
         </div>
       </header>
-      {report.backendId && <button type="button" className="secondary" disabled={savingResults || applyingFormulas} onClick={saveDraft}>
-        {savingResults ? 'Saving results…' : 'Save draft results'}
-      </button>}
       {report.backendId && canApplyFormulas && <button type="button" className="secondary"
         disabled={applyingFormulas || savingResults} onClick={applyFormulas}>
         {applyingFormulas ? 'Applying formulas…' : 'Apply approved formulas'}
@@ -704,8 +702,12 @@ export default function ResultForm({ report, patient, onFinalise }) {
 
       <section className="panel result-interpretation">
         <label className="form-field">
-          <span className="field-label">Patient-specific interpretation</span>
-          <textarea rows={4} maxLength={4000} value={interpretation} onChange={(event) => {
+          <span className="field-label">
+            <LuFileText aria-hidden="true" size={18} />
+            Patient-specific interpretation
+            <small aria-hidden="true">{interpretation.length} / 4000</small>
+          </span>
+          <textarea rows={4} maxLength={4000} placeholder="Add your interpretation of the patient’s results…" value={interpretation} onChange={(event) => {
             interpretationEdited.current = true;
             setInterpretation(event.target.value);
           }} />
@@ -775,7 +777,14 @@ export default function ResultForm({ report, patient, onFinalise }) {
             finalising.
           </p>
         </div>
-        <button type="submit" disabled={savingResults || applyingFormulas}>Finalise report</button>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginLeft: 'auto' }}>
+          {report.backendId && (
+            <button type="button" className="secondary" disabled={savingResults || applyingFormulas} onClick={saveDraft}>
+              {savingResults ? 'Saving results…' : 'Save draft results'}
+            </button>
+          )}
+          <button type="submit" disabled={savingResults || applyingFormulas}>Finalise report</button>
+        </div>
       </footer>
     </form>
   );

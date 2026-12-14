@@ -116,7 +116,7 @@ export default function App() {
                 {view === "invoice" && <InvoicePreview />}
                 {view === "doctors" && <Doctors />}
                 {view === "tests" && <TestCatalogue />}
-                {view === "business" && <BusinessReport />}
+                {view === "business" && <BusinessReport loadingFallback={<WorkspaceLoading />} />}
                 {view === "profile" && <Profile />}
                 {view === "setting" && <Settings />}
                 {view === "formulas" && <FormulaManagement />}

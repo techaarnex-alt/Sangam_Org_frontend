@@ -1,4 +1,4 @@
-import React from 'react';
+import React from "react";
 import {
   LuSearch,
   LuX,
@@ -8,19 +8,19 @@ import {
   LuArrowDown,
   LuPlus,
   LuTrash2,
-} from 'react-icons/lu';
+} from "react-icons/lu";
 
 export default function CatalogueTable({
   tests = [],
   tableStart,
   pagination,
   error = false,
-  category = 'All',
-  searchQuery = '',
+  category = "All",
+  searchQuery = "",
   onSearchChange,
-  testTypeFilter = 'all',
+  testTypeFilter = "all",
   onTestTypeFilterChange,
-  statusFilter = 'all',
+  statusFilter = "all",
   onStatusFilterChange,
   pageSize = 25,
   onPageSizeChange,
@@ -33,34 +33,43 @@ export default function CatalogueTable({
   onAddNewTest,
   loading = false,
 }) {
-  const { page: currentPage, limit, total: totalTests, pages: totalPages } = pagination;
+  const {
+    page: currentPage,
+    limit,
+    total: totalTests,
+    pages: totalPages,
+  } = pagination;
   const isAllPages = limit === 0;
-  const startIndex = tests.length ? (isAllPages ? 1 : (currentPage - 1) * limit + 1) : 0;
+  const startIndex = tests.length
+    ? isAllPages
+      ? 1
+      : (currentPage - 1) * limit + 1
+    : 0;
   const endIndex = tests.length ? startIndex + tests.length - 1 : 0;
 
   const getStatusBadge = (status) => {
-    const s = String(status || 'active').toLowerCase();
-    if (s === 'matched' || s === 'active') {
+    const s = String(status || "active").toLowerCase();
+    if (s === "matched" || s === "active") {
       return <span className="cat-badge cat-badge-success">Active</span>;
     }
-    if (s === 'needs_review' || s === 'review') {
+    if (s === "needs_review" || s === "review") {
       return <span className="cat-badge cat-badge-warning">Review</span>;
     }
-    if (s === 'inactive') {
+    if (s === "inactive") {
       return <span className="cat-badge cat-badge-muted">Inactive</span>;
     }
     return <span className="cat-badge cat-badge-info">{status}</span>;
   };
 
   const getTestTypeBadge = (type) => {
-    const t = String(type || 'single_parameter').toLowerCase();
-    if (t === 'multi_parameter') {
+    const t = String(type || "single_parameter").toLowerCase();
+    if (t === "multi_parameter") {
       return <span className="cat-type-badge cat-type-multi">Multi-param</span>;
     }
-    if (t === 'panel') {
+    if (t === "panel") {
       return <span className="cat-type-badge cat-type-panel">Panel</span>;
     }
-    if (t === 'document') {
+    if (t === "document") {
       return <span className="cat-type-badge cat-type-doc">Document</span>;
     }
     return <span className="cat-type-badge cat-type-single">Single</span>;
@@ -83,7 +92,7 @@ export default function CatalogueTable({
               <button
                 type="button"
                 className="catalogue-search-clear"
-                onClick={() => onSearchChange('')}
+                onClick={() => onSearchChange("")}
                 title="Clear search"
               >
                 <LuX />
@@ -150,13 +159,17 @@ export default function CatalogueTable({
         <table className="app-table catalogue-table" aria-busy={loading}>
           <thead>
             <tr>
-              <th className="col-reorder" title="Row number">#</th>
+              <th className="col-reorder" title="Row number">
+                S.No
+              </th>
+
               <th className="col-name">Test / Investigation</th>
               <th className="col-shortname">Short Name</th>
               <th className="col-category">Category</th>
               <th className="col-type">Type</th>
               <th className="col-params">Parameters</th>
               <th className="col-status">Status</th>
+              <th className="col-rate">Rate</th>
               <th className="col-actions">Actions</th>
             </tr>
           </thead>
@@ -164,16 +177,21 @@ export default function CatalogueTable({
             {tests.length > 0 ? (
               tests.map((test, index) => {
                 const testId = test.id || test._id;
-                const paramCount = test.parameterCount !== undefined
-                  ? test.parameterCount
-                  : (Array.isArray(test.parameters) ? test.parameters.length : 0);
+                const paramCount =
+                  test.parameterCount !== undefined
+                    ? test.parameterCount
+                    : Array.isArray(test.parameters)
+                      ? test.parameters.length
+                      : 0;
 
                 return (
                   <tr key={testId || index} className="catalogue-row">
                     <td className="col-reorder">
                       <div className="reorder-cell-content">
-                        <span className="order-number">{startIndex + index}</span>
-                        {category !== 'All' && (
+                        <span className="order-number">
+                          {startIndex + index}
+                        </span>
+                        {category !== "All" && (
                           <div className="reorder-arrows">
                             <button
                               type="button"
@@ -210,14 +228,13 @@ export default function CatalogueTable({
                         {test.code && (
                           <span className="test-code-tag">{test.code}</span>
                         )}
-                        {test.rate > 0 && (
-                          <span className="test-rate-tag">₹{test.rate}</span>
-                        )}
                       </div>
                     </td>
 
                     <td className="col-shortname">
-                      <span className="test-shortname-cell">{test.shortName?.trim() || '—'}</span>
+                      <span className="test-shortname-cell" title={test.shortName?.trim()}>
+                        {test.shortName?.trim() || "—"}
+                      </span>
                     </td>
 
                     <td className="col-category">
@@ -229,13 +246,22 @@ export default function CatalogueTable({
                     </td>
 
                     <td className="col-params">
-                      <span className="param-count-badge" title={`${paramCount} nested parameter(s)`}>
-                        {paramCount} {paramCount === 1 ? 'param' : 'params'}
+                      <span
+                        className="param-count-badge"
+                        title={`${paramCount} nested parameter(s)`}
+                      >
+                        {paramCount} {paramCount === 1 ? "param" : "params"}
                       </span>
                     </td>
 
                     <td className="col-status">
                       {getStatusBadge(test.status)}
+                    </td>
+
+                    <td className="col-rate">
+                      {test.rate > 0 && (
+                        <span className="test-rate-tag">₹{test.rate}</span>
+                      )}
                     </td>
 
                     <td className="col-actions">
@@ -277,15 +303,15 @@ export default function CatalogueTable({
                   <div>
                     <p>
                       No tests found in <b>{category}</b>
-                      {searchQuery ? ` matching "${searchQuery}"` : ''}.
+                      {searchQuery ? ` matching "${searchQuery}"` : ""}.
                     </p>
                     <button
                       type="button"
                       className="cat-btn-secondary small"
                       onClick={() => {
-                        onSearchChange('');
-                        onTestTypeFilterChange('all');
-                        onStatusFilterChange('all');
+                        onSearchChange("");
+                        onTestTypeFilterChange("all");
+                        onStatusFilterChange("all");
                       }}
                     >
                       Reset filters
@@ -302,7 +328,8 @@ export default function CatalogueTable({
       {totalTests > 0 && (
         <div className="catalogue-pagination-bar">
           <div className="catalogue-pagination-info">
-            Showing <b>{startIndex}</b>&ndash;<b>{endIndex}</b> of <b>{totalTests}</b> tests
+            Showing <b>{startIndex}</b>&ndash;<b>{endIndex}</b> of{" "}
+            <b>{totalTests}</b> tests
           </div>
           {loading && <span role="status">Loading tests...</span>}
           {!isAllPages && totalPages > 1 && (

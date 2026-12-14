@@ -1,9 +1,70 @@
-.edit-report-modal {
-  max-width: 860px;
+html:has(.edit-report-modal[open]) {
+  overflow: hidden;
+}
+
+dialog.edit-report-modal {
+  width: min(960px, 96vw);
+  max-height: 92dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid #f0d8a5;
+  border-radius: 16px;
+  color: inherit;
+  box-shadow: 0 20px 70px #26120c40;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.edit-report-modal::backdrop {
+  background: rgb(32 21 18 / 48%);
+}
+
+.edit-report-modal .modal-header,
+.edit-report-modal .modal-actions {
+  position: sticky;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: white;
+  padding: 14px 20px;
+}
+
+.edit-report-modal .modal-header {
+  top: 0;
+  justify-content: space-between;
+  border-bottom: 1px solid #f3ecdc;
+}
+
+.edit-report-modal .modal-header-icon {
+  background: #bb0026;
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+}
+
+.edit-report-modal .modal-header h2 {
+  margin: 3px 0;
+  font-size: 19px;
+}
+
+.edit-report-modal .modal-subtext,
+.edit-report-modal .modal-eyebrow {
+  margin: 0;
+  color: #805b35;
+  font-size: 12px;
+}
+
+.edit-report-modal .modal-actions {
+  bottom: 0;
+  justify-content: flex-end;
+  border-top: 1px solid #f3ecdc;
+  margin-inline: calc(-1 * var(--edit-gutter));
 }
 
 .edit-report-form {
-  padding: 22px 28px 24px;
+  --edit-gutter: clamp(12px, 3vw, 28px);
+  padding: 22px var(--edit-gutter) 0;
 }
 
 .edit-report-meta-grid {
@@ -20,6 +81,7 @@
 }
 
 .edit-report-items-section {
+  min-width: 0;
   border: 1px solid #f3ecdc;
   border-radius: 12px;
   padding: 18px;
@@ -35,6 +97,7 @@
 }
 
 .edit-report-table {
+  min-width: 700px;
   width: 100%;
   border-collapse: collapse;
 }

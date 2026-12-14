@@ -7,7 +7,7 @@ import {
   numberFrom,
   sortTestsByCatalogueOrder,
 } from '../../utils/helpers';
-import { paginateReport } from '../../utils/reportLayout';
+import { paginateReport, resolveApprovedLayout } from '../../utils/reportLayout';
 import './ReportDocument.css';
 import './ReportTypography.css';
 import ReportBarcode from './ReportBarcode';
@@ -107,6 +107,7 @@ export default function ReportDocument({
   withoutLetterhead = false,
   pdfExport = false,
   hideRowLines = false,
+  useLatestLayout = false,
 }) {
   if (!report || !registeredPatient) return null;
   const patient = { ...registeredPatient, ...report.patientSnapshot };
@@ -142,7 +143,9 @@ export default function ReportDocument({
 
   const design = report.reportDesignSnapshot;
   const assets = design?.assets;
-  const layout = design?.modes?.[withoutLetterhead ? 'without' : 'with'];
+  const layout = useLatestLayout
+    ? resolveApprovedLayout(design, withoutLetterhead)
+    : design?.modes?.[withoutLetterhead ? 'without' : 'with'];
   const pages = paginateReport(effectiveRows, getDepartment, design, layout, report.interpretation);
   const layoutStyle = layout && {
     '--report-top': layout.top + 'mm', '--report-side': layout.side + 'mm',

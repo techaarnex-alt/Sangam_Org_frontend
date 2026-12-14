@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { SAMPLE_TYPES } from '../../constants';
 import { patientName } from '../../utils/helpers';
@@ -41,15 +41,13 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
     }
   }, [report, isOpen]);
 
+  const dialogRef = useRef(null);
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [isOpen, report]);
 
   if (!isOpen || !report) return null;
 
@@ -96,11 +94,19 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
-      <div
-        className="modal-container edit-report-modal"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <dialog
+      ref={dialogRef}
+      className="edit-report-modal"
+      aria-labelledby="edit-report-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!submitting) onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !submitting) onClose();
+      }}
+    >
+      <div>
         <header className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div className="modal-header-icon">
@@ -108,7 +114,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
             </div>
             <div>
               <span className="modal-eyebrow">UPDATE INVESTIGATION REPORT</span>
-              <h2>Edit Report: {report.number}</h2>
+              <h2 id="edit-report-title">Edit Report: {report.number}</h2>
               <p className="modal-subtext">
                 Patient: <b>{patientName(patient)}</b> ({report.patientId})
               </p>
@@ -117,6 +123,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
           <button
             type="button"
             className="modal-close-btn"
+            disabled={submitting}
             onClick={onClose}
             aria-label="Close dialog"
           >
@@ -284,6 +291,6 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
           </footer>
         </form>
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -3,6 +3,26 @@
   nameWidth: 30, showInterpretation: true, showSignature: true, showLogo: false, showWatermark: true,
 };
 
+export function resolveApprovedLayout(design, withoutLetterhead) {
+  const modes = design?.modes;
+  if (!withoutLetterhead) return modes?.with;
+  if (!modes?.with) return modes?.without;
+  const plain = modes.without;
+  if (!plain) return modes.with;
+  // The designer initializes both modes, even when only letterhead was configured.
+  const tableKeys = ['rows', 'rowPadding', 'nameWidth', 'fontSize'];
+  if (tableKeys.some(key => plain?.[key] != null && plain[key] !== defaultReportLayout[key])) {
+    return plain;
+  }
+  const layout = { ...modes.with, ...plain };
+  const positionKeys = ['top', 'side', 'x', 'y'];
+  const customPosition = positionKeys.some(key => plain[key] != null && plain[key] !== defaultReportLayout[key]);
+  for (const key of customPosition ? tableKeys : [...tableKeys, ...positionKeys]) {
+    layout[key] = modes.with[key] ?? layout[key];
+  }
+  return layout;
+}
+
 export function paginateReport(rows, getDepartment, design, layout, interpretation) {
   const sections = [];
   for (const row of rows) {

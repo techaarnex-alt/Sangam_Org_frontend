@@ -13,7 +13,7 @@ const stamp = new Intl.DateTimeFormat('en-GB', { ...zone, dateStyle: 'short', ti
 const methods = { Cash: FiPocket, Card: FiCreditCard, UPI: FiSmartphone, 'Net Banking': FiGlobe, Other: FiList };
 const sum = rows => rows.reduce((total, row) => total + Math.round(row.amount * 100), 0) / 100;
 
-export default function BusinessReport() {
+export default function BusinessReport({ loadingFallback }) {
   const { setView } = useApp();
   const [date, setDate] = useState(today);
   const [cumulative, setCumulative] = useState(false);
@@ -93,6 +93,8 @@ export default function BusinessReport() {
       setTimeout(() => setDownloading(false), 400);
     }
   }
+
+  if (result === null) return loadingFallback;
 
   return <div id="business-report" className="page-container daily">
     <header>

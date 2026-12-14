@@ -185,6 +185,7 @@ export default function ReportPreview() {
         }
         pdfExport={reportPdfMode !== null}
         hideRowLines={useLatestLayout}
+        useLatestLayout={useLatestLayout}
       />}
     </div>
   );

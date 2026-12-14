@@ -276,6 +276,7 @@ button.category-nav-tab:hover:not(.active) .category-nav-badge {
 /* Table layout */
 .catalogue-table {
   width: 100%;
+  min-width: 1100px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -363,6 +364,20 @@ button.category-nav-tab:hover:not(.active) .category-nav-badge {
   width: 14%;
 }
 
+.catalogue-table :is(th, td) {
+  padding-inline: 10px;
+}
+
+.catalogue-table .col-shortname,
+.catalogue-table .col-params {
+  width: 104px;
+}
+
+.catalogue-table .col-type { width: 96px; }
+.catalogue-table .col-status { width: 80px; }
+.catalogue-table .col-rate { width: 76px; }
+.catalogue-table .col-name { width: auto; }
+
 .col-unit {
   width: 9%;
 }
@@ -377,7 +392,6 @@ button.category-nav-tab:hover:not(.active) .category-nav-badge {
 
 .catalogue-table .col-actions {
   width: 220px;
-  padding-right: 24px;
   text-align: center;
 }
 
@@ -959,8 +973,24 @@ button.category-nav-tab.active .category-nav-subbadge {
   border: 1px solid #fef08a;
 }
 
+.catalogue-table .test-shortname-cell {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .param-count-badge {
   display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
   padding: 2px 8px;
   background: #fdfbf7;
   border: 1px solid #e5dac7;
