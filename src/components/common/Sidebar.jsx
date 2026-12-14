@@ -211,7 +211,8 @@ export default function Sidebar() {
           </button>
           {isExpanded && (
             <p className="aarnex-credit">
-              Created &amp; Designed by <b>Aarnex Tech</b>
+              Created &amp; Designed by
+              <img src="/Aarnex_Tech.jpeg" alt="Aarnex Tech" width="144" height="48" />
             </p>
           )}
         </div>

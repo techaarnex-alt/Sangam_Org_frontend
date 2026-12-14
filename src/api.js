@@ -170,6 +170,7 @@ export const api = {
   getReport: (reportId) => request(`/reports/${id(reportId)}`),
   createReport: (body) => request('/reports', { method: 'POST', body }),
   updateReport: (reportId, body) => request(`/reports/${id(reportId)}`, { method: 'PATCH', body }),
+  amendReport: (reportId, body) => request(`/reports/${id(reportId)}/amend`, { method: 'PATCH', body }),
   saveResults: (reportId, body) => request(`/reports/${id(reportId)}/results`, { method: 'PATCH', body }),
   finalizeReport: (reportId, body = {}) => request(`/reports/${id(reportId)}/finalize`, { method: 'POST', body }),
   reopenReport: (reportId, body) => request(`/reports/${id(reportId)}/reopen`, { method: 'POST', body }),

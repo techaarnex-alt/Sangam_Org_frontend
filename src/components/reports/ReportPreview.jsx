@@ -125,6 +125,7 @@ export default function ReportPreview() {
         <div>
           <span className="eyebrow">REPORT PREVIEW</span>
           <h1>{selected.number}</h1>
+          <p>Total fee ₹{Number(selected.fee).toLocaleString('en-IN')}</p>
           <p>{design?.version ? (useLatestLayout ? "Latest approved layout v" : "Saved report layout v") + design.version
             : useLatestLayout ? "Current printer layout" : "Standard report layout"}</p>
         </div>

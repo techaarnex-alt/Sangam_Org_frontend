@@ -487,6 +487,8 @@ export default function ResultForm({ report, patient, onFinalise }) {
               const flag = dropdownOptions ? '' : ['qualitative', 'document', 'multiline'].includes(test.inputType) && bounds ? '' : getResultFlag(observed, range, fresh?.alertableSnapshot ?? test.alertable, gender, test.unit, bounds);
               const presentation = abnormalPresentation(flag, fresh?.abnormalSettingsSnapshot ?? test.abnormalSettings, 'showEntry');
               const options = qualitativeOptions(range, test.inputType);
+              const selectedLabel = dropdownOptions?.find(option => option.value === currentVals.value)?.label ?? currentVals.value;
+              const positiveResult = String(selectedLabel).trim().toLowerCase() === 'positive';
               const isDragging = dragIndex === index;
               const isOver = dragOverIndex === index;
 
@@ -616,6 +618,7 @@ export default function ResultForm({ report, patient, onFinalise }) {
                         </div>
                       ) : dropdownOptions ? (
                         <select
+                          className={positiveResult ? 'positive-result' : undefined}
                           aria-label={test.name + ' result'}
                           value={currentVals.value}
                           onChange={(event) => updateFieldValue(rowKey, 'value', event.target.value)}
@@ -640,6 +643,7 @@ export default function ResultForm({ report, patient, onFinalise }) {
                         />
                       ) : options.length ? (
                         <select
+                          className={positiveResult ? 'positive-result' : undefined}
                           name={test.name}
                           aria-label={test.name + ' result'}
                           value={currentVals.value}

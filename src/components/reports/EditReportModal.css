@@ -119,6 +119,18 @@ dialog.edit-report-modal {
   width: 100%;
 }
 
+.edit-report-modal .edit-interpretation {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.edit-report-modal .modal-error-banner {
+  color: #a0112e;
+  margin-right: auto;
+  font-size: 13px;
+}
+
 .edit-report-table .report-val-input {
   font-weight: 700;
   border-color: #ba2539;

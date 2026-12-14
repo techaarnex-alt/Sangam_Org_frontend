@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { api } from '../../api';
+import { today, money, sum } from '../../utils/businessTotals';
 import { useApp } from '../../context/AppContext';
 import { patientName } from '../../utils/helpers';
 import './Dashboard.css';
@@ -15,6 +17,34 @@ export default function Dashboard() {
     latestPatient,
     setView,
   } = useApp();
+
+  const [revenue, setRevenue] = useState(null);
+  useEffect(() => {
+    let active = true;
+    let pending = false;
+    async function refresh() {
+      if (pending || document.hidden) return;
+      pending = true;
+      const date = today();
+      try {
+        const { payments } = await api.getBusiness({ date, cumulative: false });
+        if (active) setRevenue({ date, total: sum(payments) });
+      } catch {
+        if (active) setRevenue({ date, error: true });
+      } finally {
+        pending = false;
+      }
+    }
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  const daily = revenue?.date === today() ? revenue : null;
 
   return (
     <div className="page-container dashboard-container">
@@ -80,8 +110,12 @@ export default function Dashboard() {
           title="View today's revenue report"
         >
           <span className="metric-label">Today's Revenue</span>
-          <b className="metric-number">0</b>
-          <span className="metric-sub">Today Revenue Report</span>
+          <b className="metric-number" aria-live="polite">
+            {daily?.total != null ? money(daily.total) : '—'}
+          </b>
+          <span className="metric-sub">
+            {!daily ? 'Loading…' : daily.error ? 'Revenue unavailable' : 'Collected today'}
+          </span>
         </article>
       </section>
 

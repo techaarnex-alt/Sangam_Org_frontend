@@ -215,7 +215,7 @@ export const normalise = (value = {}) => ({
       registeredOn:
         report.registeredOn || report.createdOn || date(),
       collectedOn:
-        report.collectedOn || report.createdOn || date(),
+        report.collectedOn ?? report.createdOn ?? date(),
       reportedOn: report.reportedOn || '',
       fee: Number(report.fee || 0),
       discount: Number(report.discount || 0),

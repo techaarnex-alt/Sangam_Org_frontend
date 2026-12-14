@@ -330,16 +330,25 @@ aside.sidebar-aside.is-collapsed {
   color: #b91c1c !important;
 }
 
-.aarnex-credit {
+.sidebar-footer .aarnex-credit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   margin: 4px 0 0;
-  font-size: 10px;
-  color: #bfad8d;
-  text-align: center;
-  letter-spacing: 0.02em;
+  padding: 10px 2px 2px;
+  border-top: 1px solid rgb(255 196 0 / 20%);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.aarnex-credit b {
-  color: #705e40;
+.sidebar-footer .aarnex-credit img {
+  display: block;
+  width: 90px;
+  min-width: 0;
+  height: auto;
+  border-radius: 6px;
 }
 
 /* =========================================================

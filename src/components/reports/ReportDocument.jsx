@@ -92,9 +92,13 @@ function ReportResultValue({ test, final, showFinalFlags }) {
     ? null
     : abnormalPresentation(test.resultFlag, test.abnormalSettings, final ? 'showFinal' : 'showPreview');
   const value = test.value === '' || test.value == null ? '?' : test.value;
+  const selectedLabel = test.resultConfig?.control === 'select'
+    ? test.resultConfig.options?.find(option => option.value === value)?.label
+    : null;
+  const positive = [value, selectedLabel].some(text => String(text).trim().toLowerCase() === 'positive');
   return <span className="rk-result-text">
     {presentation?.before && <span className="rk-result-flag">{presentation.label}</span>}
-    <span className="rk-observed-value">{value}</span>
+    <span className="rk-observed-value" style={positive ? { fontWeight: 700 } : undefined}>{value}</span>
     {presentation && !presentation.before && <span className="rk-result-flag">{presentation.label}</span>}
   </span>;
 }
@@ -212,6 +216,7 @@ export default function ReportDocument({
             </section>
             <div className="rk-report-title">
               <h2>Laboratory Examination Report</h2>
+              {report.collectedOn && <span>Collected on {report.collectedOn}</span>}
               <span>{report.status === 'Final' ? 'Verified Laboratory Result' : 'Draft Laboratory Result'}</span>
             </div>
             {(page.rows.length > 0 || !page.interpretation) && <table className="rk-supplied-table">

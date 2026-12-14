@@ -1,0 +1,1 @@
+import{r as o}from"./index-BzkNVAwQ.js";function c(e,t){const[n,r]=o.useState(e);return o.useEffect(()=>{if(e===""){r(e);return}const s=setTimeout(()=>r(e),t);return()=>clearTimeout(s)},[e,t]),e===""?e:n}export{c as u};

@@ -9,7 +9,8 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
   const { updateReport } = useApp();
 
   const [formData, setFormData] = useState({
-    status: 'Final',
+    reason: '',
+    interpretation: '',
     sampleType: 'Blood',
     reportedOn: '',
     collectedOn: '',
@@ -23,14 +24,21 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
   useEffect(() => {
     if (report) {
       setFormData({
-        status: report.status || 'Final',
+        reason: '',
+        interpretation: report.interpretation ?? '',
         sampleType: report.sampleType || 'Blood',
         reportedOn: report.reportedOn || '',
         collectedOn: report.collectedOn || '',
         fee: report.fee !== undefined ? report.fee : 0,
         tests: (report.tests || []).map((t) => ({
           name: t.name || '',
-          value: t.value || '',
+          value: t.value ?? '',
+          calculated: Boolean(t.formulaSnapshot || t.resultConfig?.control === 'calculated'),
+          options: ['select', 'radio', 'multi-select'].includes(t.resultConfig?.control)
+            ? t.resultConfig.options.filter(option => option.isActive) : null,
+          multiple: t.resultConfig?.control === 'multi-select',
+          optionIds: t.selectedOptions?.length ? t.selectedOptions.map(option => option.id)
+            : (t.resultConfig?.options ?? []).filter(option => option.value === t.value).map(option => option.id),
           unit: t.unit || '',
           range: t.range || '',
           remark: t.remark || '',
@@ -59,7 +67,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
   const handleTestValueChange = (index, field, value) => {
     setFormData((prev) => {
       const nextTests = [...prev.tests];
-      nextTests[index] = { ...nextTests[index], [field]: value };
+      nextTests[index] = { ...nextTests[index], [field]: value, [field + 'Changed']: true };
       return { ...prev, tests: nextTests };
     });
   };
@@ -71,18 +79,18 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
     setSubmitting(true);
     try {
       await updateReport(report.id, {
-        status: formData.status,
+        expectedVersion: report.version,
+        reason: formData.reason.trim(),
+        interpretation: formData.interpretation,
         sampleType: formData.sampleType,
         reportedOn: formData.reportedOn.trim(),
         collectedOn: formData.collectedOn.trim(),
-        fee: Number(formData.fee),
-        items: formData.tests.map((t) => ({
+        ...(Number(formData.fee) !== Number(report.fee) && { fee: Number(formData.fee) }),
+        items: formData.tests.filter(t => t.valueChanged || t.optionIdsChanged || t.remarkChanged).map((t) => ({
           reportItemId: t.reportItemId,
-          testName: t.name,
-          value: t.value.trim(),
-          unit: t.unit.trim(),
-          referenceRange: t.range.trim(),
-          remark: t.remark.trim(),
+          ...(t.valueChanged && { value: t.value.trim() }),
+          ...(t.optionIdsChanged && { optionIds: t.optionIds }),
+          ...(t.remarkChanged && { remark: t.remark.trim() }),
         })),
       });
       onClose();
@@ -131,8 +139,6 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
           </button>
         </header>
 
-        {error && <div className="modal-error-banner">{error}</div>}
-
         <form onSubmit={handleSubmit} className="edit-report-form">
           <div className="form-grid edit-report-meta-grid">
             <label>
@@ -146,15 +152,9 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
             </label>
 
             <label>
-              Status
-              <select
-                name="status"
-                value={formData.status}
-                onChange={handleFieldChange}
-              >
-                <option value="Final">Final</option>
-                <option value="Draft">Draft</option>
-              </select>
+              Reason for correction
+              <input name="reason" required minLength={5} pattern=".*\S.{3,}\S.*"
+                placeholder="Why is this report changing?" value={formData.reason} onChange={handleFieldChange} />
             </label>
 
             <label>
@@ -177,6 +177,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
               <input
                 type="text"
                 name="reportedOn"
+                required
                 value={formData.reportedOn}
                 onChange={handleFieldChange}
                 placeholder="DD/MM/YYYY"
@@ -199,6 +200,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
               <input
                 type="number"
                 name="fee"
+                required
                 min="0"
                 step="0.01"
                 value={formData.fee}
@@ -231,15 +233,24 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
                         <b>{test.name}</b>
                       </td>
                       <td>
-                        <input
+                        {test.options ? (
+                          <select aria-label={test.name + ' result'} multiple={test.multiple}
+                            value={test.multiple ? test.optionIds : test.optionIds[0] ?? ''}
+                            onChange={e => handleTestValueChange(index, 'optionIds',
+                              Array.from(e.target.selectedOptions, option => option.value).filter(Boolean))}>
+                            {!test.multiple && <option value="">Select result</option>}
+                            {test.options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+                          </select>
+                        ) : <input
                           type="text"
                           value={test.value}
+                          readOnly={test.calculated}
                           onChange={(e) =>
                             handleTestValueChange(index, 'value', e.target.value)
                           }
                           placeholder="Observed value"
                           className="report-val-input"
-                        />
+                        />}
                       </td>
                       <td>
                         <input
@@ -276,7 +287,13 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
             </div>
           </fieldset>
 
+          <label className="edit-interpretation">
+            Patient-specific interpretation
+            <textarea name="interpretation" rows={3} maxLength={4000}
+              value={formData.interpretation} onChange={handleFieldChange} />
+          </label>
           <footer className="modal-actions">
+            {error && <span role="alert" className="modal-error-banner">{error}</span>}
             <button
               type="button"
               className="secondary"
@@ -286,7 +303,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
               Cancel
             </button>
             <button type="submit" disabled={submitting}>
-              {submitting ? 'Saving report...' : 'Save changes'}
+              {submitting ? 'Saving report...' : 'Save & finalise'}
             </button>
           </footer>
         </form>

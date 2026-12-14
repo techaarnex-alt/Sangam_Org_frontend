@@ -6,12 +6,9 @@ import { lastDay, downloadStatement } from './statement';
 import { useApp } from '../../context/AppContext';
 import './BusinessReport.css';
 
-const zone = { timeZone: 'Asia/Kolkata' };
-const today = () => new Date().toLocaleDateString('sv-SE', zone);
-const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format;
+import { zone, today, money, sum } from '../../utils/businessTotals';
 const stamp = new Intl.DateTimeFormat('en-GB', { ...zone, dateStyle: 'short', timeStyle: 'short' }).format;
 const methods = { Cash: FiPocket, Card: FiCreditCard, UPI: FiSmartphone, 'Net Banking': FiGlobe, Other: FiList };
-const sum = rows => rows.reduce((total, row) => total + Math.round(row.amount * 100), 0) / 100;
 
 export default function BusinessReport({ loadingFallback }) {
   const { setView } = useApp();
@@ -143,7 +140,7 @@ export default function BusinessReport({ loadingFallback }) {
     </div>}
     <section className="db-summary">
       <div className="db-totals">
-        <div>Total income<b>{income}</b></div>
+        <div>{isToday && !range && !cumulative ? 'Total Income Today' : 'Total income'}<b>{income}</b></div>
         <div>Collection charge<b>—</b></div>
         <div>Expenses<b>—</b></div>
         <div>Net income<b title="Charges and expenses are unavailable">—</b></div>

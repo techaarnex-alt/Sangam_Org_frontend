@@ -315,6 +315,9 @@ export function AppProvider({ children }) {
               r.patientId?._id ||
               r.patientId,
             status: r.status,
+            version: r.version ?? 1,
+            sampleType: r.sampleType,
+            collectedOn: r.collectedOn,
             reportDesignSnapshot: r.reportDesignSnapshot,
             interpretation: r.interpretation ?? '',
             patientSnapshot: r.patientSnapshot,
@@ -363,6 +366,7 @@ export function AppProvider({ children }) {
               optional: item.optional,
               inputType: item.inputType,
               resultConfig: item.resultConfig,
+              selectedOptions: item.selectedOptions,
               unit: item.unitSnapshot,
               range: item.rangeSnapshot,
               resultFlag: item.referenceRangeReview != null ? (item.resultFlag ?? '') : undefined,
@@ -538,7 +542,7 @@ export function AppProvider({ children }) {
   const selected = data.reports.find((report) => report.id === selectedId);
   const selectedPatient =
     selected &&
-    data.patients.find((patient) => patient.id === selected.patientId);
+    (data.patients.find((patient) => patient.id === selected.patientId) || selected.patientSnapshot);
   const invoiceReport = data.reports.find((report) => report.id === invoiceId);
   const invoicePatient =
     invoiceReport &&
@@ -1032,86 +1036,41 @@ export function AppProvider({ children }) {
     return updatedPatient;
   };
 
-  const updateReport = async (reportId, payload) => {
-    const existing = data.reports.find(
-      (r) => r.id === reportId || r.backendId === reportId || r.number === reportId
-    );
-    const identifier = existing?.backendId || existing?.id || reportId;
-
-    let backendResult = null;
-    let apiMsg = '';
-    let apiErr = '';
-
-    try {
-      backendResult = await api.updateReport(identifier, payload);
-      if (backendResult) {
-        apiMsg = backendResult._apiMessage || 'Report updated successfully';
-      }
-    } catch (err) {
-      if (stopRejectedWrite(err)) return;
-      console.warn('Backend updateReport fallback:', err);
-      apiErr = err.message || 'Server connection error';
-    }
-
-    const updatedReport = {
-      ...existing,
-      ...payload,
-      id: existing?.id || reportId,
-      backendId: existing?.backendId || backendResult?._id,
-      number: existing?.number || reportId,
-      status: payload.status || existing?.status || 'Final',
-      sampleType: payload.sampleType || existing?.sampleType || 'Blood',
-      reportedOn: payload.reportedOn !== undefined ? payload.reportedOn : existing?.reportedOn,
-      fee: payload.fee !== undefined ? Number(payload.fee) : existing?.fee,
-      discount: payload.discount !== undefined ? Number(payload.discount) : existing?.discount,
-      paid: payload.paid !== undefined ? Number(payload.paid) : existing?.paid,
-      tests: (existing?.tests || []).map((t) => {
-        const itemInput = (payload.items || payload.tests || []).find(
-          (item) =>
-            item.name?.toLowerCase() === t.name?.toLowerCase() ||
-            item.testName?.toLowerCase() === t.name?.toLowerCase() ||
-            (item.reportItemId && item.reportItemId === t.reportItemId)
-        );
-        if (itemInput) {
-          return {
-            ...t,
-            value: itemInput.value !== undefined ? itemInput.value : t.value,
-            unit: itemInput.unit !== undefined ? itemInput.unit : t.unit,
-            range: itemInput.range || itemInput.referenceRange || t.range,
-            remark: itemInput.remark !== undefined ? itemInput.remark : t.remark,
-          };
-        }
-        return t;
-      }),
-    };
-
+  const applySavedReport = (reportId, latest) => {
     save((current) => ({
       ...current,
-      reports: current.reports.map((r) =>
-        r.id === updatedReport.id || r.backendId === updatedReport.backendId || r.number === updatedReport.number
-          ? updatedReport
-          : r
-      ),
+      reports: current.reports.map((candidate) => {
+        if (candidate.id !== reportId || candidate.version > latest.version) return candidate;
+        const previous = new Map(candidate.tests.map(test => [String(test.reportItemId), test]));
+        return {
+          ...candidate, version: latest.version, status: latest.status,
+          patientSnapshot: latest.patientSnapshot, reportDesignSnapshot: latest.reportDesignSnapshot,
+          interpretation: latest.interpretation ?? '', sampleType: latest.sampleType,
+          reportedOn: latest.reportedOn, collectedOn: latest.collectedOn,
+          fee: latest.fee, discount: latest.discount, paid: latest.paid,
+          invoice: latest.invoice ?? candidate.invoice,
+          showFinalFlags: latest.showFinalFlags ?? candidate.showFinalFlags,
+          tests: latest.items.map(row => ({
+            ...previous.get(String(row._id)), reportItemId: row._id, name: row.testNameSnapshot,
+            value: row.value ?? '', remark: row.remark ?? '', unit: row.unitSnapshot,
+            range: row.rangeSnapshot, resultFlag: row.resultFlag ?? '',
+            referenceBounds: row.referenceBounds, referenceRangeReview: row.referenceRangeReview,
+            abnormalSettings: row.abnormalSettingsSnapshot, calculation: row.calculation,
+            formulaSnapshot: row.formulaSnapshot, resultConfig: row.resultConfig,
+            selectedOptions: row.selectedOptions, inputType: row.inputType,
+          })),
+        };
+      }),
     }));
+  };
 
-    if (backendResult) {
-      setNotice({
-        message: apiMsg || 'Report updated successfully',
-        type: 'success',
-      });
-    } else if (apiErr) {
-      setNotice({
-        message: `Saved locally: ${apiErr}`,
-        type: 'warning',
-      });
-    } else {
-      setNotice({
-        message: 'Report updated successfully',
-        type: 'success',
-      });
-    }
-
-    return updatedReport;
+  const updateReport = async (reportId, payload) => {
+    const report = data.reports.find(r => r.id === reportId);
+    if (!report?.backendId) throw new Error('Reload the report before editing.');
+    const saved = await api.amendReport(report.backendId, payload);
+    applySavedReport(reportId, saved);
+    setNotice({ message: 'Report updated and finalised', type: 'success' });
+    openReport(report);
   };
 
   const finalise = async (report, event) => {
@@ -1154,13 +1113,14 @@ export function AppProvider({ children }) {
     const updated = {
       ...report,
       status: 'Final',
+      version: savedReport.version,
       patientSnapshot: savedReport.patientSnapshot,
       reportDesignSnapshot: savedReport.reportDesignSnapshot,
       interpretation: savedReport.interpretation,
       reportedOn: savedReport.reportedOn || customReportedOn,
       tests: tests.map((test) => {
         const item = savedReport.items?.find((row) => String(row._id) === String(test.reportItemId));
-        return item ? { ...test, value: item.value, remark: item.remark, calculation: item.calculation,
+        return item ? { ...test, value: item.value, remark: item.remark, selectedOptions: item.selectedOptions, calculation: item.calculation,
           range: item.rangeSnapshot, resultFlag: item.resultFlag ?? '', referenceBounds: item.referenceBounds,
           referenceRangeReview: item.referenceRangeReview, abnormalSettings: item.abnormalSettingsSnapshot } : test;
       }),
@@ -1179,21 +1139,7 @@ export function AppProvider({ children }) {
   const refreshReportDocument = async (report) => {
     if (!report.backendId) return;
     const latest = await api.getReport(report.backendId);
-    const currentItems = new Map(latest.items.map((row) => [String(row._id), row]));
-    save((current) => ({
-      ...current,
-      reports: current.reports.map((candidate) => candidate.id !== report.id ? candidate : {
-        ...candidate, status: latest.status, patientSnapshot: latest.patientSnapshot,
-        reportDesignSnapshot: latest.reportDesignSnapshot, interpretation: latest.interpretation,
-        showFinalFlags: latest.showFinalFlags,
-        tests: candidate.tests.map((test) => {
-          const row = currentItems.get(String(test.reportItemId));
-          return row ? { ...test, range: row.rangeSnapshot, value: row.value,
-            resultFlag: row.resultFlag ?? '', referenceBounds: row.referenceBounds,
-            referenceRangeReview: row.referenceRangeReview, abnormalSettings: row.abnormalSettingsSnapshot } : test;
-        }),
-      }),
-    }));
+    applySavedReport(report.id, latest);
   };
 
   const openReport = (report) => {

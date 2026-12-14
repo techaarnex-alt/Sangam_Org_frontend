@@ -360,6 +360,14 @@
   gap: 6px;
 }
 
+.result-observed-field > select.positive-result {
+  font-weight: 700;
+}
+
+.result-observed-field > select.positive-result option:not(:checked) {
+  font-weight: normal;
+}
+
 .result-observed-field > .result-calculated-field {
   grid-column: 2;
   min-width: 0;

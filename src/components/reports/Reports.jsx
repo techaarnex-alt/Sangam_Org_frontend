@@ -5,7 +5,8 @@ import EditReportModal from './EditReportModal';
 import './Reports.css';
 
 export default function Reports() {
-  const { finalReports, data, openReport } = useApp();
+  const { finalReports, data, openReport, currentUser } = useApp();
+  const canAmend = ['administrator', 'pathologist'].includes(currentUser?.role);
   const [editingReport, setEditingReport] = useState(null);
 
   const editingPatient = editingReport
@@ -26,7 +27,7 @@ export default function Reports() {
           reports={finalReports}
           patients={data.patients}
           onOpen={openReport}
-          onEdit={(report) => setEditingReport(report)}
+          onEdit={canAmend ? setEditingReport : undefined}
         />
       </section>
 
