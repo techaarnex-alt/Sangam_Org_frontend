@@ -1,3 +1,36 @@
+.toast.partial-confirm {
+  inset: 16px 16px auto auto;
+  margin: 0;
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 16px;
+  align-items: flex-start;
+  border-color: #edca87;
+}
+
+.partial-confirm::backdrop {
+  background: rgb(45 32 16 / 12%);
+}
+
+.partial-confirm ul {
+  max-height: 30dvh;
+  overflow: auto;
+  margin: 12px 0;
+  padding: 9px 12px 9px 28px;
+  background: #fff8eb;
+  color: #704006;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.partial-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .toast {
   --accent: #2459ad;
   --tint: #eaf2ff;

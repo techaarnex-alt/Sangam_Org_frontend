@@ -3,9 +3,7 @@ import {
   LuSearch,
   LuX,
   LuEye,
-  LuPencil,
-  LuArrowUp,
-  LuArrowDown,
+  // LuPencil,
   LuPlus,
   LuTrash2,
 } from "react-icons/lu";
@@ -26,10 +24,8 @@ export default function CatalogueTable({
   onPageSizeChange,
   onPageChange,
   onViewTest,
-  onEditTest,
+  // onEditTest,
   onDeleteTest,
-  onMoveUp,
-  onMoveDown,
   onAddNewTest,
   loading = false,
 }) {
@@ -191,28 +187,6 @@ export default function CatalogueTable({
                         <span className="order-number">
                           {startIndex + index}
                         </span>
-                        {category !== "All" && (
-                          <div className="reorder-arrows">
-                            <button
-                              type="button"
-                              className="order-arrow-btn"
-                              onClick={() => onMoveUp(index)}
-                              disabled={index === 0}
-                              title="Move up"
-                            >
-                              <LuArrowUp />
-                            </button>
-                            <button
-                              type="button"
-                              className="order-arrow-btn"
-                              onClick={() => onMoveDown(index)}
-                              disabled={index === tests.length - 1}
-                              title="Move down"
-                            >
-                              <LuArrowDown />
-                            </button>
-                          </div>
-                        )}
                       </div>
                     </td>
 
@@ -274,14 +248,14 @@ export default function CatalogueTable({
                         >
                           <LuEye /> View
                         </button>
-                        <button
+                        {/* <button
                           type="button"
                           className="cat-action-btn edit"
                           onClick={() => onEditTest(test)}
                           title="Edit test"
                         >
                           <LuPencil /> Edit
-                        </button>
+                        </button> */}
                         {onDeleteTest && (
                           <button
                             type="button"

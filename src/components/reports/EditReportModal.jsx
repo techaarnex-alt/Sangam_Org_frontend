@@ -4,6 +4,7 @@ import { SAMPLE_TYPES } from '../../constants';
 import { patientName } from '../../utils/helpers';
 import { LuSquarePen } from 'react-icons/lu';
 import './EditReportModal.css';
+import { confirmPartialReport } from '../common/confirmPartialReport';
 
 export default function EditReportModal({ report, patient, isOpen, onClose }) {
   const { updateReport } = useApp();
@@ -79,9 +80,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
 
     const missing = formData.tests.filter(t => t.required && !t.calculated &&
       (t.options ? !t.optionIds.length : !String(t.value ?? '').trim()));
-    if (missing.length && !window.confirm(
-      'Finalise a partial report without these results?\n\n' + missing.map(t => t.name).join('\n')
-    )) return;
+    if (missing.length && !(await confirmPartialReport(missing))) return;
     setSubmitting(true);
     try {
       await updateReport(report.id, {

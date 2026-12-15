@@ -1,4 +1,5 @@
 import { awaitReportFonts } from '../utils/awaitReportFonts';
+import { confirmPartialReport } from '../components/common/confirmPartialReport';
 import React, {
   createContext,
   useContext,
@@ -1094,9 +1095,7 @@ export function AppProvider({ children }) {
       return;
     }
 
-    if (missing.length && !window.confirm(
-      'Finalise a partial report without these results?\n\n' + missing.map(test => test.name).join('\n')
-    )) return;
+    if (missing.length && !(await confirmPartialReport(missing))) return;
     const targetId =
       report.backendId || (report.id?.length === 24 ? report.id : null);
     if (!targetId) {
