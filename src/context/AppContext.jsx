@@ -337,6 +337,7 @@ export function AppProvider({ children }) {
                 : date()),
             createdAt: r.createdAt,
             reportedOn: r.reportedOn || existingLocal?.reportedOn || '',
+            finalisedAt: r.finalisedAt,
             fee: reportFee,
             discount: reportDiscount,
             paid: reportPaid,
@@ -352,12 +353,15 @@ export function AppProvider({ children }) {
             doctorPercentage: r.doctorSnapshot?.referralPercentage || 0,
             testGroups: r.testGroupNames || [],
             bookedServices: r.bookedServices || [],
+            finalResultIds: r.finalResultIds,
+            isPartial: r.isPartial,
             invoice: r.invoice || null,
             hasCustomItemOrder: Boolean(r.hasCustomItemOrder),
             tests: (r.items || []).map((item) => ({
               name: item.testNameSnapshot,
               formulaSnapshot: item.formulaSnapshot,
               bookedServiceId: item.bookedServiceId,
+              parentPanelName: item.parentPanelName,
               bookableTestId: item.bookableTestId,
               parameterDefId: item.parameterDefId,
               specimenContext: item.specimenContext,
@@ -373,7 +377,7 @@ export function AppProvider({ children }) {
               referenceBounds: item.referenceBounds,
               referenceRangeReview: item.referenceRangeReview,
               abnormalSettings: item.abnormalSettingsSnapshot,
-              value: item.value || '',
+              value: item.value ?? '',
               remark: item.remark || '',
               rate: item.rateSnapshot,
               alertable: item.alertableSnapshot,
@@ -865,10 +869,12 @@ export function AppProvider({ children }) {
           doctorPercentage: referringDoctor?.referralPercentage || 0,
           testGroups: chosen.groups,
           hasCustomItemOrder: Boolean(createdReport.hasCustomItemOrder),
+          bookedServices: createdReport.bookedServices || [],
           tests: (createdReport.items || []).map((i) => ({
             name: i.testNameSnapshot,
             formulaSnapshot: i.formulaSnapshot,
             bookedServiceId: i.bookedServiceId,
+            parentPanelName: i.parentPanelName,
             bookableTestId: i.bookableTestId,
             parameterDefId: i.parameterDefId,
             specimenContext: i.specimenContext,
@@ -883,7 +889,7 @@ export function AppProvider({ children }) {
             referenceBounds: i.referenceBounds,
             referenceRangeReview: i.referenceRangeReview,
             abnormalSettings: i.abnormalSettingsSnapshot,
-            value: i.value || '',
+            value: i.value ?? '',
             remark: i.remark || '',
             rate: i.rateSnapshot,
             alertable: i.alertableSnapshot,
@@ -1044,9 +1050,11 @@ export function AppProvider({ children }) {
         const previous = new Map(candidate.tests.map(test => [String(test.reportItemId), test]));
         return {
           ...candidate, version: latest.version, status: latest.status,
+          finalResultIds: latest.finalResultIds, isPartial: latest.isPartial,
           patientSnapshot: latest.patientSnapshot, reportDesignSnapshot: latest.reportDesignSnapshot,
           interpretation: latest.interpretation ?? '', sampleType: latest.sampleType,
           reportedOn: latest.reportedOn, collectedOn: latest.collectedOn,
+          finalisedAt: latest.finalisedAt,
           fee: latest.fee, discount: latest.discount, paid: latest.paid,
           invoice: latest.invoice ?? candidate.invoice,
           showFinalFlags: latest.showFinalFlags ?? candidate.showFinalFlags,
@@ -1073,17 +1081,22 @@ export function AppProvider({ children }) {
     openReport(report);
   };
 
-  const finalise = async (report, event) => {
+  const finalise = async (report, event, allowPartial = false) => {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const customReportedOn =
       String(values.get('reportedOn') || date()).trim() || date();
     const tests = report.tests;
-    if (tests.some((test) => !test.formulaSnapshot && !test.optional && !String(test.value ?? '').trim())) {
+    const missing = tests.filter(test => !test.formulaSnapshot &&
+      (!test.optional || test.resultConfig?.required) && !String(test.value ?? '').trim());
+    if (missing.length && !allowPartial) {
       setNotice('Enter every required observed value before finalising.');
       return;
     }
 
+    if (missing.length && !window.confirm(
+      'Finalise a partial report without these results?\n\n' + missing.map(test => test.name).join('\n')
+    )) return;
     const targetId =
       report.backendId || (report.id?.length === 24 ? report.id : null);
     if (!targetId) {
@@ -1098,6 +1111,7 @@ export function AppProvider({ children }) {
     try {
       const resultsPayload = tests.map(resultObservation);
       savedReport = await api.finalizeReport(targetId, {
+        allowPartial: allowPartial && missing.length > 0,
         items: resultsPayload,
         reportedOn: customReportedOn,
         interpretation: report.interpretation,
@@ -1114,10 +1128,13 @@ export function AppProvider({ children }) {
       ...report,
       status: 'Final',
       version: savedReport.version,
+      finalResultIds: savedReport.finalResultIds,
+      isPartial: savedReport.isPartial,
       patientSnapshot: savedReport.patientSnapshot,
       reportDesignSnapshot: savedReport.reportDesignSnapshot,
       interpretation: savedReport.interpretation,
       reportedOn: savedReport.reportedOn || customReportedOn,
+      finalisedAt: savedReport.finalisedAt,
       tests: tests.map((test) => {
         const item = savedReport.items?.find((row) => String(row._id) === String(test.reportItemId));
         return item ? { ...test, value: item.value, remark: item.remark, selectedOptions: item.selectedOptions, calculation: item.calculation,
@@ -1192,6 +1209,7 @@ export function AppProvider({ children }) {
                   name: item.testNameSnapshot,
                   formulaSnapshot: item.formulaSnapshot,
                   bookedServiceId: item.bookedServiceId,
+                  parentPanelName: item.parentPanelName,
                   bookableTestId: item.bookableTestId,
                   parameterDefId: item.parameterDefId,
                   specimenContext: item.specimenContext,
@@ -1445,12 +1463,15 @@ export function AppProvider({ children }) {
             0,
           testGroups: chosen.groups,
           bookedServices: backendReport.bookedServices || [],
+          finalResultIds: backendReport.finalResultIds,
+          isPartial: backendReport.isPartial,
           invoice: backendReport.invoice || null,
           hasCustomItemOrder: Boolean(backendReport.hasCustomItemOrder),
           tests: (backendReport.items || []).map((i) => ({
             name: i.testNameSnapshot,
             formulaSnapshot: i.formulaSnapshot,
             bookedServiceId: i.bookedServiceId,
+            parentPanelName: i.parentPanelName,
             bookableTestId: i.bookableTestId,
             parameterDefId: i.parameterDefId,
             specimenContext: i.specimenContext,
@@ -1465,7 +1486,7 @@ export function AppProvider({ children }) {
             referenceBounds: i.referenceBounds,
             referenceRangeReview: i.referenceRangeReview,
             abnormalSettings: i.abnormalSettingsSnapshot,
-            value: i.value || '',
+            value: i.value ?? '',
             remark: i.remark || '',
             rate: i.rateSnapshot,
             alertable: i.alertableSnapshot,

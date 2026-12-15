@@ -94,7 +94,7 @@
 /* ---- results table -------------------------------------------------- */
 .sangam-document .rk-supplied-table {
   width: 100%;
-  margin-top: 4mm;
+  margin-top: 1mm;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -172,8 +172,8 @@
   font-weight: 400;
 }
 
-.sangam-document .rk-department-row td {
-  padding: 4.5mm 0 1.6mm;
+.sangam-document .rk-supplied-table .rk-department-row td {
+  padding: 0.5mm 0 1mm;
   border-bottom: 0;
 }
 

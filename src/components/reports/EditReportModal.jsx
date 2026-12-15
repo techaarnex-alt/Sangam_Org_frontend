@@ -32,6 +32,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
         fee: report.fee !== undefined ? report.fee : 0,
         tests: (report.tests || []).map((t) => ({
           name: t.name || '',
+          required: !t.optional || t.resultConfig?.required,
           value: t.value ?? '',
           calculated: Boolean(t.formulaSnapshot || t.resultConfig?.control === 'calculated'),
           options: ['select', 'radio', 'multi-select'].includes(t.resultConfig?.control)
@@ -76,9 +77,15 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
     e.preventDefault();
     setError('');
 
+    const missing = formData.tests.filter(t => t.required && !t.calculated &&
+      (t.options ? !t.optionIds.length : !String(t.value ?? '').trim()));
+    if (missing.length && !window.confirm(
+      'Finalise a partial report without these results?\n\n' + missing.map(t => t.name).join('\n')
+    )) return;
     setSubmitting(true);
     try {
       await updateReport(report.id, {
+        allowPartial: missing.length > 0,
         expectedVersion: report.version,
         reason: formData.reason.trim(),
         interpretation: formData.interpretation,

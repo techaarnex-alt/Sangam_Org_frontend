@@ -144,6 +144,77 @@
   color: #947f5b;
 }
 
+.result-form .partial-report-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #e6ded1;
+  border-radius: 10px;
+  background: #fffdf9;
+  color: #554632;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.partial-report-toggle input[type="checkbox"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.partial-report-toggle span {
+  width: 34px;
+  height: 20px;
+  border-radius: 12px;
+  background: #827e79;
+}
+
+.partial-report-toggle span::before {
+  content: "";
+  display: block;
+  margin: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #0003;
+}
+
+.result-form .partial-report-toggle:hover,
+.result-form .partial-report-toggle:has(:checked) {
+  border-color: #e5b458;
+  background: #fff6df;
+}
+
+.partial-report-toggle input:checked + span {
+  background: #b45309;
+}
+
+.partial-report-toggle input:checked + span::before {
+  transform: translateX(14px);
+}
+
+.partial-report-toggle input:focus-visible + span {
+  outline: 2px solid #853d09;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .partial-report-toggle span::before {
+    transition: transform 150ms ease;
+  }
+}
+
 /* Reorder & Drag Handle Styles */
 .result-order-toolbar {
   display: flex;
