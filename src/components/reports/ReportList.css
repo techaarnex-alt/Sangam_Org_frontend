@@ -1,0 +1,17 @@
+.app-table td.report-actions-cell {
+  text-align: center;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.report-actions-cell > button {
+  vertical-align: middle;
+}
+
+.report-actions-cell > button:first-child {
+  min-width: 7.5em;
+}
+
+.report-actions-cell > .report-edit-btn {
+  margin-inline-start: 10px;
+}

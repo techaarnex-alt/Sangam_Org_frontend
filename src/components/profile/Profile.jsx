@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
-import { DEFAULT_USER } from '../../constants';
-import { api } from '../../api';
-import './Profile.css';
-import ReportBranding from './ReportBranding';
+import React, { useState } from "react";
+import { useApp } from "../../context/AppContext";
+import { DEFAULT_USER } from "../../constants";
+import { api } from "../../api";
+import "./Profile.css";
+// import ReportBranding from './ReportBranding';
 
 export default function Profile() {
   const { currentUser, setCurrentUser, labProfile, setLabProfile, setNotice } =
@@ -12,43 +12,43 @@ export default function Profile() {
   const lab = profileUser.laboratory || labProfile;
   const phones =
     lab.phones && lab.phones.length
-      ? lab.phones.join(' · ')
-      : (labProfile.phones || []).join(' · ');
+      ? lab.phones.join(" · ")
+      : (labProfile.phones || []).join(" · ");
   const roleDisplay = profileUser.role
     ? profileUser.role.charAt(0).toUpperCase() + profileUser.role.slice(1)
-    : 'Administrator';
+    : "Administrator";
 
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [editError, setEditError] = useState('');
+  const [editError, setEditError] = useState("");
 
   const [formData, setFormData] = useState({
-    name: '',
-    username: '',
-    email: '',
-    phones: '',
-    address: '',
-    authorisedSignatory: '',
+    name: "",
+    username: "",
+    email: "",
+    phones: "",
+    address: "",
+    authorisedSignatory: "",
   });
 
   const handleStartEdit = () => {
     const rawPhones =
       lab.phones && Array.isArray(lab.phones) && lab.phones.length
-        ? lab.phones.join(', ')
+        ? lab.phones.join(", ")
         : labProfile.phones && Array.isArray(labProfile.phones)
-        ? labProfile.phones.join(', ')
-        : '';
+          ? labProfile.phones.join(", ")
+          : "";
 
     setFormData({
-      name: profileUser.name || '',
-      username: profileUser.username || '',
-      email: profileUser.email || '',
+      name: profileUser.name || "",
+      username: profileUser.username || "",
+      email: profileUser.email || "",
       phones: rawPhones,
-      address: lab.address || labProfile.address || '',
+      address: lab.address || labProfile.address || "",
       authorisedSignatory:
-        lab.authorisedSignatory || labProfile.authorisedSignatory || '',
+        lab.authorisedSignatory || labProfile.authorisedSignatory || "",
     });
-    setEditError('');
+    setEditError("");
     setIsEditing(true);
   };
 
@@ -60,16 +60,16 @@ export default function Profile() {
   const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.name.trim()) {
-      setEditError('Full name is required');
+      setEditError("Full name is required");
       return;
     }
     if (!formData.username.trim()) {
-      setEditError('Username is required');
+      setEditError("Username is required");
       return;
     }
 
     setSaving(true);
-    setEditError('');
+    setEditError("");
 
     try {
       const payload = {
@@ -105,11 +105,11 @@ export default function Profile() {
       }
 
       if (setNotice) {
-        setNotice('User profile updated successfully');
+        setNotice("User profile updated successfully");
       }
       setIsEditing(false);
     } catch (err) {
-      setEditError(err.message || 'Failed to update user profile');
+      setEditError(err.message || "Failed to update user profile");
     } finally {
       setSaving(false);
     }
@@ -126,17 +126,17 @@ export default function Profile() {
         <div className="profile-avatar-circle">
           <img
             src="/sangam-logo.jpg"
-            alt={profileUser.name || 'User avatar'}
+            alt={profileUser.name || "User avatar"}
             className="profile-avatar-img"
             onError={(e) => {
-              e.currentTarget.src = '/sangam-logo.jpg';
+              e.currentTarget.src = "/sangam-logo.jpg";
             }}
           />
         </div>
         <div className="profile-hero-info">
           <div className="profile-name-badge-row">
             <h1 className="profile-hero-name">
-              {profileUser.name || 'Super Administrator'}
+              {profileUser.name || "Super Administrator"}
             </h1>
             <span className="profile-verified-badge" title="Verified Account">
               <svg
@@ -158,7 +158,7 @@ export default function Profile() {
             </span>
           </div>
           <div className="profile-hero-email">
-            {profileUser.email || 'newsangam072@gmail.com'}
+            {profileUser.email || "newsangam072@gmail.com"}
           </div>
         </div>
       </header>
@@ -166,7 +166,7 @@ export default function Profile() {
       <section className="profile-details-card">
         <div className="profile-card-header">
           <h2 className="profile-card-title">
-            {isEditing ? 'Edit Profile Details' : 'Personal details'}
+            {isEditing ? "Edit Profile Details" : "Personal details"}
           </h2>
           {!isEditing && (
             <button
@@ -244,9 +244,7 @@ export default function Profile() {
               </div>
 
               <div className="profile-edit-field">
-                <label htmlFor="profile-phones">
-                  Phone Number
-                </label>
+                <label htmlFor="profile-phones">Phone Number</label>
                 <input
                   id="profile-phones"
                   type="text"
@@ -273,9 +271,7 @@ export default function Profile() {
               </div>
 
               <div className="profile-edit-field profile-edit-field-wide">
-                <label htmlFor="profile-signatory">
-                  Authorised Signatory
-                </label>
+                <label htmlFor="profile-signatory">Authorised Signatory</label>
                 <input
                   id="profile-signatory"
                   type="text"
@@ -293,7 +289,7 @@ export default function Profile() {
                 className="profile-btn-cancel"
                 onClick={() => {
                   setIsEditing(false);
-                  setEditError('');
+                  setEditError("");
                 }}
                 disabled={saving}
               >
@@ -304,7 +300,7 @@ export default function Profile() {
                 className="profile-btn-save"
                 disabled={saving}
               >
-                {saving ? 'Saving changes...' : 'Save changes'}
+                {saving ? "Saving changes..." : "Save changes"}
               </button>
             </div>
           </form>
@@ -313,13 +309,13 @@ export default function Profile() {
             <div className="profile-detail-row">
               <span className="profile-detail-label">Full name:</span>
               <span className="profile-detail-value">
-                {profileUser.name || 'Super Administrator'}
+                {profileUser.name || "Super Administrator"}
               </span>
             </div>
             <div className="profile-detail-row">
               <span className="profile-detail-label">Username:</span>
               <span className="profile-detail-value">
-                {profileUser.username || 'admin'}
+                {profileUser.username || "admin"}
               </span>
             </div>
             <div className="profile-detail-row">
@@ -329,7 +325,7 @@ export default function Profile() {
             <div className="profile-detail-row">
               <span className="profile-detail-label">Email:</span>
               <span className="profile-detail-value">
-                {profileUser.email || 'newsangam072@gmail.com'}
+                {profileUser.email || "newsangam072@gmail.com"}
               </span>
             </div>
             <div className="profile-detail-row">
@@ -339,7 +335,11 @@ export default function Profile() {
             <div className="profile-detail-row">
               <span className="profile-detail-label">Address:</span>
               <span className="profile-detail-value profile-address-val">
-                <span className="profile-flag-icon" role="img" aria-label="India">
+                <span
+                  className="profile-flag-icon"
+                  role="img"
+                  aria-label="India"
+                >
                   🇮🇳
                 </span>
                 <span>{lab.address || labProfile.address}</span>
@@ -353,18 +353,20 @@ export default function Profile() {
             </div>
             <div className="profile-detail-row">
               <span className="profile-detail-label">Lab Code:</span>
-              <span className="profile-detail-value">{lab.code || 'SDC'}</span>
+              <span className="profile-detail-value">{lab.code || "SDC"}</span>
             </div>
             <div className="profile-detail-row">
               <span className="profile-detail-label">Medical Certificate:</span>
               <span className="profile-detail-value">
                 {lab.medicalCertificate ||
                   labProfile.certificateNumber ||
-                  'CMEE25136741'}
+                  "CMEE25136741"}
               </span>
             </div>
             <div className="profile-detail-row">
-              <span className="profile-detail-label">Authorised Signatory:</span>
+              <span className="profile-detail-label">
+                Authorised Signatory:
+              </span>
               <span className="profile-detail-value">
                 {lab.authorisedSignatory || labProfile.authorisedSignatory}
               </span>
@@ -378,7 +380,7 @@ export default function Profile() {
             <div className="profile-detail-row">
               <span className="profile-detail-label">Timezone:</span>
               <span className="profile-detail-value">
-                {lab.timezone || 'Asia/Kolkata'}
+                {lab.timezone || "Asia/Kolkata"}
               </span>
             </div>
             <div className="profile-detail-row">
@@ -386,14 +388,14 @@ export default function Profile() {
               <span className="profile-detail-value">
                 <span className="profile-status-badge">
                   <span className="profile-status-indicator"></span>
-                  {lab.isActive !== false ? 'Active' : 'Inactive'}
+                  {lab.isActive !== false ? "Active" : "Inactive"}
                 </span>
               </span>
             </div>
           </div>
         )}
       </section>
-      {currentUser?.role === 'administrator' && <ReportBranding />}
+      {/* {currentUser?.role === 'administrator' && <ReportBranding />} */}
     </div>
   );
 }

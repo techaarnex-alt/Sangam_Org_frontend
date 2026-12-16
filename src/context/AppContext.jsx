@@ -1,5 +1,5 @@
 import { awaitReportFonts } from '../utils/awaitReportFonts';
-import { confirmPartialReport } from '../components/common/confirmPartialReport';
+import { confirmPartialReport, isFormulaInput } from '../components/common/confirmPartialReport';
 import React, {
   createContext,
   useContext,
@@ -1089,7 +1089,8 @@ export function AppProvider({ children }) {
       String(values.get('reportedOn') || date()).trim() || date();
     const tests = report.tests;
     const missing = tests.filter(test => !test.formulaSnapshot &&
-      (!test.optional || test.resultConfig?.required) && !String(test.value ?? '').trim());
+      !String(test.value ?? '').trim() &&
+      (!test.optional || test.resultConfig?.required || (allowPartial && isFormulaInput(test, tests))));
     if (missing.length && !allowPartial) {
       setNotice('Enter every required observed value before finalising.');
       return;

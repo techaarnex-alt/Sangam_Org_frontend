@@ -1,9 +1,47 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { today, money, sum } from '../../utils/businessTotals';
 import { useApp } from '../../context/AppContext';
 import { patientName } from '../../utils/helpers';
 import './Dashboard.css';
+
+function RevenueAmount({ children }) {
+  const box = useRef(null);
+
+  useLayoutEffect(() => {
+    const container = box.current;
+    const amount = container.firstElementChild;
+    const fit = () => {
+      amount.style.fontSize = '';
+      const available = container.getBoundingClientRect().width;
+      if (!available) return;
+
+      // Recheck after scaling because font rounding can affect digit widths.
+      let scale = 1;
+      for (let pass = 0; pass < 3; pass++) {
+        const width = amount.getBoundingClientRect().width;
+        if (width <= available) break;
+        scale *= (available - 1) / width;
+        amount.style.fontSize = `${scale}em`;
+      }
+    };
+
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(container);
+    document.fonts.addEventListener('loadingdone', fit);
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener('loadingdone', fit);
+    };
+  }, [children]);
+
+  return (
+    <b ref={box} className="metric-number revenue-amount" aria-live="polite">
+      <span>{children}</span>
+    </b>
+  );
+}
 
 export default function Dashboard() {
   const {
@@ -110,9 +148,9 @@ export default function Dashboard() {
           title="View today's revenue report"
         >
           <span className="metric-label">Today's Revenue</span>
-          <b className="metric-number" aria-live="polite">
+          <RevenueAmount>
             {daily?.total != null ? money(daily.total) : '—'}
-          </b>
+          </RevenueAmount>
           <span className="metric-sub">
             {!daily ? 'Loading…' : daily.error ? 'Revenue unavailable' : 'Collected today'}
           </span>

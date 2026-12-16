@@ -1913,6 +1913,19 @@ nav button:hover {
   word-break: break-word;
 }
 
+.metrics.dashboard-metrics .metric-number.revenue-amount {
+  width: 100%;
+  white-space: nowrap;
+  word-break: normal;
+}
+
+.metrics.dashboard-metrics .revenue-amount > span {
+  display: inline-block;
+  font: inherit;
+  letter-spacing: normal;
+  color: inherit;
+}
+
 .metrics.dashboard-metrics .metric-sub {
   font-size: 11px;
   font-weight: 500;

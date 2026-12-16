@@ -4,7 +4,7 @@ import { SAMPLE_TYPES } from '../../constants';
 import { patientName } from '../../utils/helpers';
 import { LuSquarePen } from 'react-icons/lu';
 import './EditReportModal.css';
-import { confirmPartialReport } from '../common/confirmPartialReport';
+import { confirmPartialReport, isFormulaInput } from '../common/confirmPartialReport';
 
 export default function EditReportModal({ report, patient, isOpen, onClose }) {
   const { updateReport } = useApp();
@@ -34,6 +34,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
         tests: (report.tests || []).map((t) => ({
           name: t.name || '',
           required: !t.optional || t.resultConfig?.required,
+          formulaInput: isFormulaInput(t, report.tests),
           value: t.value ?? '',
           calculated: Boolean(t.formulaSnapshot || t.resultConfig?.control === 'calculated'),
           options: ['select', 'radio', 'multi-select'].includes(t.resultConfig?.control)
@@ -78,7 +79,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
     e.preventDefault();
     setError('');
 
-    const missing = formData.tests.filter(t => t.required && !t.calculated &&
+    const missing = formData.tests.filter(t => (t.required || t.formulaInput) && !t.calculated &&
       (t.options ? !t.optionIds.length : !String(t.value ?? '').trim()));
     if (missing.length && !(await confirmPartialReport(missing))) return;
     setSubmitting(true);

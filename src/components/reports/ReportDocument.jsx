@@ -22,16 +22,11 @@ function reportAsset(value, fallback) {
     : asset;
 }
 
-function ReportLetterhead({ asset }) {
-  const original = reportAsset(undefined, "/report.jpeg");
+function ReportLetterhead() {
   return (
     <img
       className="rk-print-stationery"
-      src={reportAsset(asset, "/report.jpeg")}
-      onError={(event) => {
-        const image = event.currentTarget;
-        if (image.getAttribute("src") !== original) image.src = original;
-      }}
+      src={`${import.meta.env.BASE_URL}report.jpeg`}
       alt=""
       aria-hidden="true"
     />
@@ -311,7 +306,7 @@ export default function ReportDocument({
             data-rk-paginated="true"
           >
             {!withoutLetterhead && (
-              <ReportLetterhead asset={assets?.letterheadAssetUrl} />
+              <ReportLetterhead />
             )}
             {layout?.showWatermark !== false && assets?.watermarkAssetUrl && (
               <img

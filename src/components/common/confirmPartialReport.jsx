@@ -4,6 +4,22 @@ import { flushSync } from 'react-dom';
 import { LuTriangleAlert } from 'react-icons/lu';
 import './Toast.css';
 
+export function isFormulaInput(test, tests) {
+  return tests.some(row => {
+    if (test.reportItemId && (row.calculation?.dependencyIssues?.some(issue =>
+      issue.blankSourceId === test.reportItemId) ||
+      Object.values(row.calculation?.sourceIds || {}).includes(test.reportItemId))) return true;
+    return row.formulaSnapshot?.bindings?.some(binding => {
+      if (binding.constant != null || binding.sourceType === 'required-measurement') return false;
+      if (binding.sourceType === 'master') return test.testId && binding.masterTestId === test.testId;
+      if (!test.parameterDefId || binding.parameterId !== test.parameterDefId) return false;
+      return binding.sourceType === 'cross-service'
+        ? binding.sourceTestId === test.bookableTestId
+        : row.bookedServiceId === test.bookedServiceId;
+    });
+  });
+}
+
 // Use the top layer so the warning stays accessible above the Edit Report dialog.
 export function confirmPartialReport(missing) {
   const toast = document.createElement('dialog');
@@ -26,7 +42,7 @@ export function confirmPartialReport(missing) {
         <div className="toast-body">
           <div className="toast-title" id="partial-confirm-title">Finalise partial report?</div>
           <div className="toast-message" id="partial-confirm-description">
-            {missing.length} required {missing.length === 1 ? 'result is' : 'results are'} missing.
+            {missing.length} {missing.length === 1 ? 'result is' : 'results are'} missing.
             The report will omit these results and any calculations that depend on them.
           </div>
           <ul tabIndex={0} aria-label="Missing results">

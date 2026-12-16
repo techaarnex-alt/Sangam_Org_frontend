@@ -1,6 +1,7 @@
 import React from 'react';
 import { patientName } from '../../utils/helpers';
 import { LuSquarePen } from 'react-icons/lu';
+import './ReportList.css';
 
 function formatInvestigations(tests = []) {
   const names = (tests || [])

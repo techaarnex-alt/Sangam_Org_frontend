@@ -137,6 +137,7 @@
 #rkInvoiceArea .rk-invoice-table {
   width: 100%;
   margin-top: 6.5mm;
+  margin-bottom: 5mm;
   border-collapse: collapse;
 }
 
@@ -178,7 +179,8 @@
 #rkInvoiceArea .rk-invoice-summary {
   align-self: flex-end;
   width: 78mm;
-  margin-top: 5mm;
+  margin-top: auto;
+  break-after: avoid;
   padding-top: 1mm;
   border-top: 3px solid var(--inv-red);
   font-size: 11.5px;
@@ -239,7 +241,7 @@
 }
 
 #rkInvoiceArea .rk-invoice-summary + .rk-invoice-foot {
-  margin-top: auto;
+  margin-top: 5mm;
 }
 
 #rkInvoiceArea .rk-invoice::after {
