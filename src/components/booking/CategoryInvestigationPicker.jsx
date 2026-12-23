@@ -34,6 +34,18 @@ export default function CategoryInvestigationPicker({
   const containerRef = useRef(null);
   const inputRef = useRef(null);
   const resultsRef = useRef(null);
+  const listId = React.useId();
+  const [highlight, setHighlight] = useState(-1);
+
+  useEffect(() => {
+    setHighlight(-1);
+  }, [searchQuery, requestedCategory, isFocused]);
+
+  useEffect(() => {
+    if (highlight >= 0) {
+      resultsRef.current?.children[highlight]?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [highlight]);
 
   useEffect(() => {
     if (resultsRef.current) resultsRef.current.scrollTop = 0;
@@ -303,6 +315,31 @@ export default function CategoryInvestigationPicker({
     setSearchQuery('');
   };
 
+  const handleSearchKeyDown = (event) => {
+    const { key } = event;
+    if (event.nativeEvent.isComposing || !activeCategory) return;
+    if (key === 'Escape' && isFocused) {
+      event.preventDefault();
+      setIsFocused(false);
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(key)) return;
+    event.preventDefault();
+    setIsFocused(true);
+    if (searchPending || categoryPending || !filteredTests.length) return;
+
+    if (key === 'Enter') {
+      if (!event.repeat && isFocused && filteredTests[highlight]) {
+        handleToggleTest(filteredTests[highlight]);
+      }
+      return;
+    }
+    const count = filteredTests.length;
+    setHighlight((current) => key === 'ArrowDown'
+      ? (current + 1) % count
+      : current <= 0 ? count - 1 : current - 1);
+  };
+
   // Toggle selection of a test
   const handleToggleTest = (test) => {
     const isAlreadySelected = selectedTests.some(
@@ -544,7 +581,16 @@ export default function CategoryInvestigationPicker({
                 : `Add another test from ${activeCategory}...`
             }
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            role="combobox"
+            aria-label="Lab Investigations"
+            aria-expanded={Boolean(isFocused && activeCategory)}
+            aria-controls={isFocused && activeCategory ? listId : undefined}
+            aria-activedescendant={isFocused && highlight >= 0 ? listId + '-' + highlight : undefined}
+            onKeyDown={handleSearchKeyDown}
+            onChange={(e) => {
+              setIsFocused(true);
+              setSearchQuery(e.target.value);
+            }}
             onFocus={() => setIsFocused(true)}
           />
         </div>
@@ -590,11 +636,13 @@ export default function CategoryInvestigationPicker({
               </div>
             </div>
 
-            <div className="dropdown-items-scroll" ref={resultsRef}>
+            <div className="dropdown-items-scroll" ref={resultsRef}
+              id={listId} role="listbox" aria-multiselectable="true"
+              onMouseMove={() => setHighlight(-1)}>
               {searchPending || categoryPending ? (
                 <div className="dropdown-empty-item" role="status">Updating investigations?</div>
               ) : filteredTests.length > 0 ? (
-                filteredTests.map((test) => {
+                filteredTests.map((test, index) => {
                   const isSelected = selectedTests.some(
                     (t) => t.name.toLowerCase() === test.name.toLowerCase()
                   );
@@ -602,7 +650,10 @@ export default function CategoryInvestigationPicker({
                   return (
                     <div
                       key={`${test.category || ''}-${test.id || test.name}`}
-                      className={`dropdown-test-item ${isSelected ? 'is-selected' : ''}`}
+                      id={listId + '-' + index}
+                      role="option"
+                      aria-selected={isSelected}
+                      className={`dropdown-test-item ${highlight === index ? 'is-highlighted' : ''} ${isSelected ? 'is-selected' : ''}`}
                       onMouseDown={(e) => {
                         e.preventDefault(); // prevent input blur before selection
                         handleToggleTest(test);

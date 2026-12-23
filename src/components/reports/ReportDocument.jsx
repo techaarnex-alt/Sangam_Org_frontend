@@ -71,9 +71,14 @@ function formatReportedOn({ reportedOn, finalisedAt, status }) {
   if (Number.isNaN(stamp.getTime())) return date;
   const timeZone = "Asia/Kolkata";
   const day = stamp.toLocaleDateString("en-GB", { timeZone });
-  const clock = stamp.toLocaleTimeString("en-US", {
-    timeZone, hour: "2-digit", minute: "2-digit", hour12: true,
-  }).replace(/\s+/g, " ");
+  const clock = stamp
+    .toLocaleTimeString("en-US", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    })
+    .replace(/\s+/g, " ");
   // Avoid pairing a manually selected reporting date with another day's time.
   if (date && date !== day) return `${date} (finalised ${day} ${clock})`;
   return `${day} ${clock}`;
@@ -199,10 +204,14 @@ export default function ReportDocument({
 
   const allRows = report.tests || [];
   const included = report.finalResultIds && new Set(report.finalResultIds);
-  const rawRows = report.status === "Final"
-    ? allRows.filter(row => String(row.value ?? "").trim() &&
-        (!included || included.has(String(row.reportItemId))))
-    : allRows;
+  const rawRows =
+    report.status === "Final"
+      ? allRows.filter(
+          (row) =>
+            String(row.value ?? "").trim() &&
+            (!included || included.has(String(row.reportItemId))),
+        )
+      : allRows;
   const groupsList =
     Array.isArray(testGroups) && testGroups.length ? testGroups : [];
 
@@ -305,9 +314,7 @@ export default function ReportDocument({
             style={pageStyle}
             data-rk-paginated="true"
           >
-            {!withoutLetterhead && (
-              <ReportLetterhead />
-            )}
+            {!withoutLetterhead && <ReportLetterhead />}
             {layout?.showWatermark !== false && assets?.watermarkAssetUrl && (
               <img
                 className="rk-custom-watermark"
@@ -351,22 +358,27 @@ export default function ReportDocument({
                   label="Report No."
                   value={report.number || report.reportNumber}
                 />
-                <PatientField label="Reported On" value={formatReportedOn(report)} />
+                <PatientField
+                  label="Reported On"
+                  value={formatReportedOn(report)}
+                />
                 <PatientField label="Sample Type" value={sample} />
                 <PatientField label="Address" value={patient.address} />
                 <ReportBarcode number={report.number || report.reportNumber} />
               </div>
             </section>
             <div className="rk-report-title">
-              <h2>Laboratory Examination Report</h2>
+              {/* <h2>Laboratory Examination Report</h2> */}
               {/* {report.collectedOn && (
                 <span>Collected on {report.collectedOn}</span>
               )} */}
-              <span>
+              {/* <span>
                 {report.status === "Final"
-                  ? (report.isPartial ? "Partial Laboratory Result" : "Verified Laboratory Result")
+                  ? report.isPartial
+                    ? "Partial Laboratory Result"
+                    : "Verified Laboratory Result"
                   : "Draft Laboratory Result"}
-              </span>
+              </span> */}
             </div>
             {(page.rows.length > 0 || !page.interpretation) && (
               <table className="rk-supplied-table">

@@ -339,7 +339,7 @@
   border-bottom: none;
 }
 
-.dropdown-test-item:hover {
+.dropdown-test-item:is(.is-highlighted, :hover:not(.dropdown-items-scroll:has(.is-highlighted) > *)) {
   background-color: #f63b54;
   color: #ffffff;
 }
@@ -350,7 +350,7 @@
   font-weight: 700;
 }
 
-.dropdown-test-item.is-selected:hover {
+.dropdown-test-item.is-selected:is(.is-highlighted, :hover:not(.dropdown-items-scroll:has(.is-highlighted) > *)) {
   background-color: #eb253f;
   color: #ffffff;
 }
@@ -381,10 +381,10 @@
   color: #2f6a3e;
 }
 
-.dropdown-test-item:hover .test-item-code,
-.dropdown-test-item:hover .test-item-component-count,
-.dropdown-test-item.is-selected:hover .test-item-code,
-.dropdown-test-item.is-selected:hover .test-item-component-count {
+.dropdown-test-item:is(.is-highlighted, :hover:not(.dropdown-items-scroll:has(.is-highlighted) > *)) .test-item-code,
+.dropdown-test-item:is(.is-highlighted, :hover:not(.dropdown-items-scroll:has(.is-highlighted) > *)) .test-item-component-count,
+.dropdown-test-item.is-selected:is(.is-highlighted, :hover:not(.dropdown-items-scroll:has(.is-highlighted) > *)) .test-item-code,
+.dropdown-test-item.is-selected:is(.is-highlighted, :hover:not(.dropdown-items-scroll:has(.is-highlighted) > *)) .test-item-component-count {
   background: rgba(255, 255, 255, 0.24);
   color: #ffffff;
 }
@@ -410,10 +410,10 @@
   background: #fff6e0; color: #7b5d2a; font-size: 11px; font-weight: 600;
   border: 1px solid #ecddc3; transition: all 0.1s ease;
 }
-.dropdown-test-item:hover .test-item-category-tag {
+.dropdown-test-item:is(.is-highlighted, :hover:not(.dropdown-items-scroll:has(.is-highlighted) > *)) .test-item-category-tag {
   background: rgba(255, 255, 255, 0.25); color: #ffffff; border-color: rgba(255, 255, 255, 0.4);
 }
 .dropdown-test-item.is-selected .test-item-category-tag { background: #fff6e0; color: #a3303f; border-color: #ecddc3; }
-.dropdown-test-item.is-selected:hover .test-item-category-tag {
+.dropdown-test-item.is-selected:is(.is-highlighted, :hover:not(.dropdown-items-scroll:has(.is-highlighted) > *)) .test-item-category-tag {
   background: rgba(255, 255, 255, 0.3); color: #ffffff; border-color: rgba(255, 255, 255, 0.5);
 }
