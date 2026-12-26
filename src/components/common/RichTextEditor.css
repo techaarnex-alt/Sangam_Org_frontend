@@ -455,6 +455,11 @@
   text-shadow: none !important;
 }
 
+/* Let the rounded editor shell paint its corners without clipping toolbar popovers. */
+.sangam-rte.sangam-rte :is(.sangam-rte-toolbar, .sangam-rte-tablebar, .sangam-rte-surface, .sangam-rte-footer) {
+  background: transparent !important;
+}
+
 .sangam-rte.sangam-rte button:not(.sangam-rte-swatch):is(:hover, .active) {
   color: #fff !important;
   background: #000 !important;

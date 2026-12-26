@@ -241,7 +241,44 @@
 .order-actions-group {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
+}
+
+.order-actions-group .result-apply-formulas.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-height: 34px;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  border-color: #d8c4a2;
+  color: #6f3024;
+  font-size: 12.5px;
+}
+
+.order-actions-group .result-apply-formulas.secondary:hover:not(:disabled) {
+  background: #fff1dc;
+}
+
+.result-apply-formulas-spinner {
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid #e8cdcc;
+  border-top-color: #b50620;
+  border-radius: 50%;
+  animation: result-apply-formulas-spin 700ms linear infinite;
+}
+
+@keyframes result-apply-formulas-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result-apply-formulas-spinner { animation: none; }
 }
 
 .save-order-btn {
@@ -386,15 +423,89 @@
   color: #a3303f;
   font-weight: 700;
 }
-.result-entry-back { margin-bottom: 16px; }
+.result-entry-container .result-entry-back.secondary {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  gap: 8px;
+  min-height: 40px;
+  padding: 7px 13px;
+  margin-bottom: 14px;
+  border-radius: 8px;
+  border-color: #e3d4bd;
+  box-shadow: none;
+  font-size: 13px;
+}
+
+.result-entry-back svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
 .result-queue-header {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 16px;
 }
-.result-queue-header label { display: grid; gap: 6px; width: min(100%, 360px); }
+
+.result-queue-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.result-queue-count {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f9eedb;
+  color: #704822;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.result-queue-search {
+  position: relative;
+  width: min(100%, 420px);
+}
+
+.result-queue-search > svg {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  color: #795f43;
+  pointer-events: none;
+}
+
+.result-queue-search input[type="search"] {
+  width: 100%;
+  padding-inline: 38px;
+  min-height: 42px;
+  font-size: 13px;
+}
+
+.result-queue-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.result-queue-search .result-queue-clear.secondary {
+  position: absolute;
+  inset-inline-end: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
 .result-formula-control {
   display: flex;
   align-items: center;

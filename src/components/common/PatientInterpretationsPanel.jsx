@@ -1,6 +1,11 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  LuCheck,
+  LuCircleCheck,
+  LuFileText,
   LuFilePlus2,
+  LuPencil,
   LuPlus,
   LuSave,
   LuTrash2,
@@ -232,14 +237,19 @@ export default function PatientInterpretationsPanel({
     <section className="panel sangam-patient-interp-section" aria-label={heading}>
       <div className="sangam-patient-interp-top">
         <div>
-          <h3>{heading}</h3>
+          <h3 className="sangam-interp-icon-label">
+            {previewFirst && <LuFileText aria-hidden="true" />}
+            {heading}
+          </h3>
           <p>
             Rich-text clinical comments, paragraphs, and formatted tables grouped by booked investigation. Visible interpretations require clinical review confirmation before finalizing.
           </p>
         </div>
         {defaultNotice && (
           <div className="sangam-patient-interp-notice" role="status">
-            {defaultNotice}
+            <span className="sangam-interp-icon-label">
+              <LuCircleCheck aria-hidden="true" /> {defaultNotice}
+            </span>
           </div>
         )}
       </div>
@@ -318,7 +328,10 @@ export default function PatientInterpretationsPanel({
                           {previewFirst && (
                             <button type="button" className="secondary small" disabled={disabled}
                               onClick={() => setEditingId(editing ? null : item.id)}>
-                              {editing ? 'Done editing' : 'Edit'}
+                              <span className="sangam-interp-icon-label">
+                                {editing ? <LuCheck aria-hidden="true" /> : <LuPencil aria-hidden="true" />}
+                                {editing ? 'Done editing' : 'Edit'}
+                              </span>
                             </button>
                           )}
 
@@ -389,7 +402,8 @@ export default function PatientInterpretationsPanel({
                             ) : !isVisible ? (
                               <span className="sangam-review-pill muted">Hidden from report</span>
                             ) : reviewedOk ? (
-                              <span className="sangam-review-pill ok">
+                              <span className="sangam-review-pill ok sangam-interp-icon-label">
+                                {previewFirst && <LuCircleCheck aria-hidden="true" />}
                                 Clinically Reviewed
                                 {item.clinicalReview?.reviewedByName
                                   ? ` by ${item.clinicalReview.reviewedByName}`
@@ -412,23 +426,29 @@ export default function PatientInterpretationsPanel({
         })}
       </div>
 
-      {defaultModalItem && (
+      {defaultModalItem && createPortal(
         <div className="sangam-modal-backdrop" role="dialog" aria-modal="true" aria-label="Save Default Master Template">
-          <form className="sangam-default-modal" onSubmit={handleConfirmSaveDefault}>
-            <h3>Save to Interpretation Settings</h3>
-            <p>
-              This updates the approved master interpretation template for{' '}
-              <strong>{defaultModalItem.testNameSnapshot}</strong>. Only future bookings are affected; existing patient reports remain unchanged.
-            </p>
-            <label className="form-field">
-              Template Heading
-              <input type="text" value={defaultModalItem.title || 'Clinical Interpretation'} disabled />
-            </label>
-            <div className="sangam-default-flags">
+          <form className="sangam-default-modal" onSubmit={(event) => {
+            event.stopPropagation();
+            handleConfirmSaveDefault(event);
+          }}>
+            <header className="sangam-default-head">
+              <span className="sangam-default-head-icon"><LuSave aria-hidden="true" /></span>
+              <div>
+                <h3>Save to Interpretation Settings</h3>
+                <p>Update the template for future <strong>{defaultModalItem.testNameSnapshot}</strong> bookings.</p>
+              </div>
+            </header>
+            <div className="sangam-default-template">
+              <span>Template heading</span>
+              <strong>{defaultModalItem.title || 'Clinical Interpretation'}</strong>
+            </div>
+            <div className="sangam-default-flags" role="group" aria-label="Template defaults">
               <label>
                 <input
                   type="checkbox"
                   checked={defaultVisible}
+                  disabled={savingDefault}
                   onChange={(e) => setDefaultVisible(e.target.checked)}
                 />
                 <span>Show in Report by default</span>
@@ -437,17 +457,20 @@ export default function PatientInterpretationsPanel({
                 <input
                   type="checkbox"
                   checked={defaultAutoLoad}
+                  disabled={savingDefault}
                   onChange={(e) => setDefaultAutoLoad(e.target.checked)}
                 />
                 <span>Automatically Load on New Booking</span>
               </label>
             </div>
-            <label className="form-field">
-              Master Approval Reason (min 3 characters)
-              <input
-                type="text"
+            <label className="sangam-default-reason">
+              <span>Approval reason</span>
+              <textarea
+                rows={2}
+                minLength={3}
                 maxLength={500}
                 value={defaultReason}
+                disabled={savingDefault}
                 onChange={(e) => setDefaultReason(e.target.value)}
                 required
               />
@@ -462,12 +485,22 @@ export default function PatientInterpretationsPanel({
               >
                 Cancel
               </button>
-              <button type="submit" disabled={savingDefault}>
-                {savingDefault ? 'Approving…' : 'Confirm & Approve Master'}
+              <button type="submit" className="sangam-default-approve" disabled={savingDefault}
+                aria-busy={savingDefault} aria-label={savingDefault ? 'Approving master template' : undefined}>
+                <span className={savingDefault ? 'sangam-default-approve-hidden' : undefined}>
+                  Confirm &amp; Approve Master
+                </span>
+                {savingDefault && (
+                  <span className="sangam-default-approve-progress" aria-hidden="true">
+                    <span className="sangam-default-approve-spinner" />
+                    Saving template
+                  </span>
+                )}
               </button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body,
       )}
     </section>
   );

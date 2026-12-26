@@ -752,16 +752,6 @@ export default function ResultForm({ report, patient, onFinalise }) {
           <span className="status draft">Draft</span>
         </div>
       </header>
-      {report.backendId && canApplyFormulas && (
-        <button
-          type="button"
-          className="secondary"
-          disabled={applyingFormulas || savingResults}
-          onClick={applyFormulas}
-        >
-          {applyingFormulas ? "Applying formulas…" : "Apply approved formulas"}
-        </button>
-      )}
       {mappingMessage && <p role="status">{mappingMessage}</p>}
       {calculationMessage && <p role="status">{calculationMessage}</p>}
       {previewBody && previewError?.body === previewBody && (
@@ -775,6 +765,20 @@ export default function ResultForm({ report, patient, onFinalise }) {
           results and the report.
         </p>
         <div className="order-actions-group">
+          {report.backendId && canApplyFormulas && (
+            <button
+              type="button"
+              className="secondary result-apply-formulas"
+              disabled={applyingFormulas || savingResults}
+              aria-busy={applyingFormulas}
+              onClick={applyFormulas}
+            >
+              {applyingFormulas
+                ? <span className="result-apply-formulas-spinner" aria-hidden="true" />
+                : <LuCalculator aria-hidden="true" />}
+              {applyingFormulas ? "Applying formulas…" : "Apply approved formulas"}
+            </button>
+          )}
           {orderSuccess && (
             <span
               style={{ fontSize: "12px", color: "#15803d", fontWeight: 600 }}

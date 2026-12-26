@@ -19,6 +19,18 @@
   color: #581a22;
 }
 
+.sangam-interp-icon-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sangam-interp-icon-label > svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+
 .sangam-patient-interp-top p {
   margin: 0;
   font-size: 12.5px;
@@ -252,13 +264,36 @@
 
 .sangam-default-modal {
   width: min(500px, 100%);
+  box-sizing: border-box;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   background: #ffffff;
   border-radius: 12px;
   padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
   box-shadow: 0 22px 54px rgba(15, 23, 42, 0.25);
+}
+
+.sangam-default-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.sangam-default-head-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: #fff1f3;
+  color: #a5122c;
+}
+
+.sangam-default-head p {
+  margin-top: 4px;
 }
 
 .sangam-default-modal h3 {
@@ -271,20 +306,72 @@
   margin: 0;
   font-size: 13px;
   color: #4b5563;
+  line-height: 1.5;
+}
+
+.sangam-default-template {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f8f5ef;
+  overflow-wrap: anywhere;
+}
+
+.sangam-default-template > span {
+  font-size: 12px;
+  color: #6b5a41;
 }
 
 .sangam-default-flags {
   display: flex;
   flex-direction: column;
+  gap: 0;
+  padding: 0 12px;
+  border: 1px solid #eae0ce;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sangam-default-modal .sangam-default-flags label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.sangam-default-flags label + label {
+  border-top: 1px solid #f0e9de;
+}
+
+.sangam-default-reason {
+  display: grid;
   gap: 6px;
   font-size: 13px;
   font-weight: 600;
 }
 
-.sangam-default-flags label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.sangam-default-reason textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border: 1px solid #e5dac7;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.sangam-default-flags input[type="checkbox"] {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  accent-color: #000;
 }
 
 .sangam-default-err {
@@ -296,7 +383,54 @@
 
 .sangam-default-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #eae0ce;
+}
+
+.sangam-default-approve {
+  position: relative;
+}
+
+.sangam-default-actions .sangam-default-approve[aria-busy="true"] {
+  background: #fff1f3 !important;
+  border: 1px solid #edc4cd;
+  color: #9b1732;
+  opacity: 1 !important;
+  box-shadow: none !important;
+}
+
+.sangam-default-approve-hidden {
+  visibility: hidden;
+}
+
+.sangam-default-approve-progress {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.875em;
+}
+
+.sangam-default-approve-spinner {
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid #f1ccd3;
+  border-top-color: #c80028;
+  border-radius: 50%;
+  animation: sangam-default-approve-spin 700ms linear infinite;
+}
+
+@keyframes sangam-default-approve-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sangam-default-approve-spinner { animation: none; }
 }
 

@@ -14,3 +14,373 @@
 .report-design-interp-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .report-design-interp-row input[type='text'] { flex: 1; min-width: 180px; padding: 6px 8px; border: 1px solid #d5c5ab; border-radius: 6px; }
 .report-design-interp-row label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; }
+.report-design-icon-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.report-design-icon-label > svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+
+.report-design-number {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 5px;
+}
+
+.report-design-number .report-design-icon-label > svg {
+  color: #9b2736;
+}
+
+.report-design-number > small {
+  color: #6b5a41;
+  font-size: 11px;
+}
+
+.report-design-loading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.report-design-loading-spinner {
+  flex: 0 0 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 2px solid #efd5da;
+  border-top-color: #b50620;
+  border-radius: 50%;
+  animation: report-design-loading-spin 700ms linear infinite;
+}
+
+@keyframes report-design-loading-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .report-design-loading-spinner { animation: none; }
+}
+
+.printer-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  container: printer-studio / inline-size;
+}
+
+.printer-studio .printer-slider-dock {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  min-width: 0;
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid #e9dece;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 3px 10px rgb(62 40 18 / 8%);
+}
+
+.printer-workspace {
+  display: grid;
+  grid-template-columns: minmax(165px, 1fr) minmax(0, 3.8fr) minmax(165px, 1fr);
+  grid-template-areas: "left preview right";
+  align-items: start;
+  gap: 12px;
+}
+
+.printer-workspace-preview { grid-area: preview; min-width: 0; }
+.printer-side-left { grid-area: left; }
+.printer-side-right { grid-area: right; }
+.printer-side-panel {
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid #ebe0d1;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.printer-side-panel input:not([type="checkbox"]),
+.printer-side-panel select {
+  min-width: 0;
+  width: 100%;
+}
+
+.printer-side-panel .report-design-toggle {
+  flex-wrap: nowrap;
+  font-size: 13px;
+}
+
+.printer-side-panel .report-design-toggle input[type="checkbox"] {
+  flex: 0 0 16px;
+  padding: 0;
+}
+
+.printer-studio-controls { min-width: 0; }
+.printer-studio-controls > fieldset {
+  margin: 0 0 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #ebe0d1;
+  border-radius: 10px;
+}
+.printer-control-section { padding: 12px 0; border-top: 1px solid #ebe0d1; }
+.printer-control-section:last-child { padding-bottom: 0; }
+.printer-control-section h3, .printer-preview h3 { margin: 0 0 8px; font-size: 15px; }
+.printer-control-section p, .printer-calibration p { margin: 6px 0 10px; font-size: 12px; line-height: 1.5; }
+.printer-control-section .report-design-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
+.printer-control-section .report-design-number {
+  padding: 9px;
+  border: 1px solid #ebe0d1;
+  border-radius: 8px;
+  background: #fcfaf6;
+}
+.printer-control-section .printer-slider-grid {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+.printer-slider-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  justify-content: space-between;
+  gap: 4px 6px;
+}
+.printer-slider-grid .report-design-number {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  gap: 4px;
+}
+.printer-slider-grid .printer-slider-heading label { flex: 1 1 80px; min-width: 0; line-height: 1.2; }
+.printer-slider-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px 5px;
+  margin-top: auto;
+  color: #6b5a41;
+}
+.printer-slider-footer small { font-size: 10.5px; line-height: 1.2; }
+.printer-slider-heading label { font-size: 12px; font-weight: 650; }
+.printer-current-value {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #efe7db;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.printer-control-section .report-design-number.is-modified {
+  border-color: #d79aa7;
+  background: #fff7f8;
+}
+.is-modified .printer-current-value, .printer-value-delta { color: #a7122b; }
+.is-modified .printer-current-value { background: #f9e2e7; }
+.printer-preview-adjustment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  border-top: 1px solid #efd9dd;
+  padding: 7px 10px;
+  background: #fff5f6;
+  color: #84243a;
+  font-size: 12px;
+}
+.printer-stepper { display: grid; grid-template-columns: 24px minmax(0, 1fr) 24px; gap: 3px; }
+.printer-stepper button.secondary { width: 24px; min-height: 28px; padding: 0; }
+.printer-stepper input { min-width: 0; min-height: 28px; padding: 3px 4px; font-size: 12px; appearance: textfield; }
+.printer-stepper input::-webkit-inner-spin-button,
+.printer-stepper input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.printer-control-section input[type="range"] {
+  height: 17px;
+  padding: 0;
+  margin: 1px 0;
+  accent-color: #9b2736;
+}
+.printer-control-section .printer-reset-value { width: fit-content; padding: 2px 6px; font-size: 10.5px; }
+.printer-calibration { margin-top: 12px; padding: 10px; background: #faf5e9; border-radius: 8px; }
+.printer-calibration summary { cursor: pointer; font-size: 13px; font-weight: 650; }
+.printer-calibration-print { margin-top: 10px; }
+.printer-calibration-fields { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.printer-calibration-fields label { flex: 1 1 135px; font-size: 12px; }
+.printer-changes { display: grid; gap: 5px; padding-left: 16px; margin: 8px 0; font-size: 12px; }
+.printer-changes span { font-variant-numeric: tabular-nums; }
+.printer-workflow {
+  margin-top: 14px;
+  padding: 10px;
+  border: 1px solid #ebe0d1;
+  border-radius: 8px;
+  background: #fff;
+}
+.printer-preview {
+  min-width: 0;
+  border: 1px solid #ebe0d1;
+  border-radius: 10px;
+  background: #fff;
+}
+.printer-preview-head, .printer-preview-tools, .printer-preview-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+}
+.printer-preview-head { justify-content: space-between; }
+.printer-preview-head h3 { margin-bottom: 3px; }
+.printer-preview-head label { font-size: 12px; }
+.printer-preview-head select { width: auto; margin-left: 6px; padding: 4px; }
+.printer-preview-tools { border-top: 1px solid #ebe0d1; }
+.printer-preview-tools button.secondary, .printer-preview-pages button.secondary { width: auto; padding: 4px 8px; }
+.printer-preview-tools label { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; }
+.printer-preview-tools input[type="checkbox"] { width: 14px; height: 14px; padding: 0; margin: 0; accent-color: #9b2736; }
+.printer-viewport { box-sizing: border-box; overflow: auto; padding: 18px; background: #efebe4; max-height: min(78dvh, 900px); }
+.printer-preview-size {
+  position: relative;
+  margin-inline: auto;
+  overflow: clip;
+  overflow-clip-margin: 16px;
+}
+.printer-preview-scale { width: 210mm; height: 297mm; position: absolute; transform-origin: top left; }
+.printer-paper-clip { width: 210mm; height: 297mm; overflow: hidden; background: #fff; box-shadow: 0 3px 12px #0003; }
+.printer-paper-clip .report-stack {
+  transform: none;
+  margin: 0;
+}
+.printer-ruler { position: absolute; color: #56483a; background: #f5efdf; font: var(--printer-ruler-font, 12px) Arial, sans-serif; pointer-events: none; }
+.printer-ruler span { position: absolute; }
+.printer-ruler-x { top: -5mm; left: 0; width: 210mm; height: 5mm; }
+.printer-ruler-x span { bottom: 0; height: 1.3mm; border-left: 1px solid; padding-left: 2px; }
+.printer-ruler-x span.major { height: 100%; }
+.printer-ruler-y { top: 0; left: -5mm; width: 5mm; height: 297mm; }
+.printer-ruler-y span { right: 0; width: 1.3mm; border-top: 1px solid; }
+.printer-ruler-y span.major { width: 100%; }
+.printer-guides { position: absolute; inset: 0; pointer-events: none; color: #a7122b; }
+.printer-guides.is-approved { color: #28609c; }
+.printer-guide-top { position: absolute; width: 100%; border-top: 2px dashed currentColor; }
+.printer-guide-left, .printer-guide-right { position: absolute; height: 100%; border-left: 2px dashed currentColor; }
+.printer-measure-top, .printer-measure-side { position: absolute; font: bold 16px Arial, sans-serif; background: #fff9; padding: 2px; }
+.printer-measure-top { display: flex; align-items: center; left: 2mm; border-left: 2px solid; }
+.printer-preview-scale .printer-guide-handle.secondary {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #a7122b;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+.printer-guide-handle-top { left: 50%; cursor: ns-resize; }
+.printer-guide-handle-side { top: 50%; cursor: ew-resize; }
+.printer-preview-pages { justify-content: center; font-size: 12px; }
+.printer-guide-legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 14px; padding: 0 10px 10px; font-size: 11px; }
+.printer-guide-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.printer-guide-swatch { width: 14px; border-top: 2px dashed #a7122b; }
+.printer-guide-swatch.is-approved { border-color: #28609c; }
+
+@container printer-studio (width < 1040px) {
+  .printer-control-section .printer-slider-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@container printer-studio (width < 960px) {
+  .printer-workspace {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "preview preview" "left right";
+  }
+}
+
+@container printer-studio (width < 620px) {
+  .printer-studio .printer-slider-dock { position: static; }
+  .printer-control-section .printer-slider-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .printer-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "preview" "left" "right";
+  }
+}
+
+.report-designer.report-designer-standalone {
+  box-sizing: border-box;
+  padding: 9px clamp(14px, 1.4vw, 22px) 16px;
+}
+
+.report-designer-standalone > h2 {
+  margin: 0 0 4px;
+  font-size: clamp(18px, 1.55vw, 24px);
+  line-height: 1.3;
+}
+
+.report-designer-standalone > p {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.printer-studio-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 5px;
+}
+
+.printer-studio-header h2 {
+  margin: 0;
+  font-size: clamp(18px, 1.55vw, 24px);
+  line-height: 1.3;
+}
+
+.printer-studio-header .report-design-actions {
+  justify-content: flex-end;
+  margin: 0 0 0 auto;
+  gap: 6px;
+}
+
+.printer-studio-header .report-design-actions button,
+.printer-reason-dialog .report-design-actions button {
+  width: auto;
+  min-height: 36px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  font-size: 12px;
+  box-shadow: none !important;
+}
+
+.printer-reason-dialog {
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  box-sizing: border-box;
+  padding: 18px;
+  border: 1px solid #e9dece;
+  border-radius: 14px;
+  background: #fff;
+  color: #342017;
+  box-shadow: 0 18px 45px rgb(42 15 19 / 24%);
+}
+
+.printer-reason-dialog::backdrop { background: rgb(31 23 20 / 44%); }
+.printer-reason-dialog form { display: grid; gap: 8px; }
+.printer-reason-dialog h3 { margin: 0 0 3px; }
+.printer-reason-dialog label { font-size: 13px; font-weight: 650; }
+.printer-reason-dialog textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #e5dac7;
+  border-radius: 8px;
+  font: inherit;
+  resize: vertical;
+}
+.printer-reason-dialog .report-design-actions { justify-content: flex-end; margin: 6px 0 0; }
+.printer-reason-dialog .report-design-loading-spinner { border-top-color: currentColor; }
+

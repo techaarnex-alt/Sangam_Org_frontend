@@ -1,51 +1,55 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import {
   LuArrowDown,
   LuArrowUp,
   LuCircleCheck,
+  LuChevronLeft,
+  LuChevronRight,
   LuEye,
   LuFileText,
   LuPlus,
   LuRefreshCw,
   LuSearch,
   LuTrash2,
-} from 'react-icons/lu';
-import { api } from '../../api';
-import { publishClinicalConfigurationChange } from '../../utils/abnormalPresentation';
-import { hasMeaningfulInterpretationContent } from '../../utils/sanitizeHtml';
+} from "react-icons/lu";
+import { api } from "../../api";
+import { publishClinicalConfigurationChange } from "../../utils/abnormalPresentation";
+import { hasMeaningfulInterpretationContent } from "../../utils/sanitizeHtml";
 import {
   buildTestDesignSettingsWithTemplates,
   createBlankInterpretationTemplate,
   extractTemplatesFromSettings,
-} from '../../utils/interpretationTemplates';
-import RichTextEditor from '../common/RichTextEditor';
-import InterpretationContent from '../common/InterpretationContent';
-import './InterpretationSettings.css';
+} from "../../utils/interpretationTemplates";
+import RichTextEditor from "../common/RichTextEditor";
+import InterpretationContent from "../common/InterpretationContent";
+import "./InterpretationSettings.css";
 
 const TYPE_LABELS = {
-  single_parameter: 'Single Parameter',
-  multi_parameter: 'Multi-Parameter',
-  panel: 'Panel',
-  document: 'Document',
+  single_parameter: "Single Parameter",
+  multi_parameter: "Multi-Parameter",
+  panel: "Panel",
+  document: "Document",
 };
 
 function formatTestType(test) {
-  if (!test) return 'Investigation';
+  if (!test) return "Investigation";
   if (TYPE_LABELS[test.testType]) return TYPE_LABELS[test.testType];
   return (test.parameterCount || test.parameters?.length || 0) > 1
-    ? 'Multi-Parameter'
-    : 'Single Parameter';
+    ? "Multi-Parameter"
+    : "Single Parameter";
 }
 
 function formatApprovalLabel(summaryItem) {
-  if (!summaryItem) return 'Not Configured';
-  if (summaryItem.enabled === false) return 'Disabled';
+  if (!summaryItem) return "Not Configured";
+  if (summaryItem.enabled === false) return "Disabled";
   if (summaryItem.hasDraft && summaryItem.approvedVersion) {
     return `Draft Pending (v${summaryItem.approvedVersion})`;
   }
-  if (summaryItem.hasDraft) return 'Draft Only';
-  if (summaryItem.approvedVersion) return `Approved v${summaryItem.approvedVersion}`;
-  return 'Not Configured';
+  if (summaryItem.hasDraft) return "Draft Only";
+  if (summaryItem.approvedVersion)
+    return `Approved v${summaryItem.approvedVersion}`;
+  return "Not Configured";
 }
 
 export default function InterpretationSettings() {
@@ -53,13 +57,18 @@ export default function InterpretationSettings() {
   const [tests, setTests] = useState([]);
   const [summaryMap, setSummaryMap] = useState({});
   const [loadingList, setLoadingList] = useState(true);
-  const [listError, setListError] = useState('');
+  const [loadingSummary, setLoadingSummary] = useState(false);
+  const [listError, setListError] = useState("");
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('All');
-  const [configFilter, setConfigFilter] = useState('all'); // 'all' | 'configured' | 'unconfigured'
+  const [searchQuery, setSearchQuery] = useState("");
+  const [pagePending, startPageTransition] = useTransition();
+  const [pageDirection, setPageDirection] = useState(null);
+  const appliedSearch = useDebouncedValue(searchQuery.trim().toLowerCase(), 250);
+  const [categoryFilter, setCategoryFilter] = useState("All");
+  const [configFilter, setConfigFilter] = useState("all"); // 'all' | 'configured' | 'unconfigured'
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const tableScrollRef = useRef(null);
 
   const [selectedTest, setSelectedTest] = useState(null);
   const [record, setRecord] = useState(null);
@@ -70,28 +79,32 @@ export default function InterpretationSettings() {
   const [loadingRecord, setLoadingRecord] = useState(false);
 
   const [dirty, setDirty] = useState(false);
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [errorMessage, setErrorMessage] = useState('');
+  const [notice, setNotice] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
   const [showPreview, setShowPreview] = useState(false);
 
   async function loadCatalogueAndSummary() {
     setLoadingList(true);
-    setListError('');
+    setListError("");
     try {
       const [catRes, testsRes, summaryRes] = await Promise.all([
         api.getCatalogueCategories(),
-        api.getCatalogueTests('All', { limit: 0 }),
+        api.getCatalogueTests("All", { limit: 0 }),
         api.getInterpretationDesignSummary(),
       ]);
-      const catList = Array.isArray(catRes?.categories) ? catRes.categories : [];
+      const catList = Array.isArray(catRes?.categories)
+        ? catRes.categories
+        : [];
       const testList = Array.isArray(testsRes?.tests)
         ? testsRes.tests
         : Array.isArray(testsRes)
           ? testsRes
           : [];
-      const summaryItems = Array.isArray(summaryRes?.items) ? summaryRes.items : [];
+      const summaryItems = Array.isArray(summaryRes?.items)
+        ? summaryRes.items
+        : [];
       const map = {};
       for (const item of summaryItems) {
         map[String(item.testId)] = item;
@@ -100,7 +113,10 @@ export default function InterpretationSettings() {
       setTests(testList);
       setSummaryMap(map);
     } catch (error) {
-      setListError(error.message || 'Unable to load investigations and interpretation summary.');
+      setListError(
+        error.message ||
+          "Unable to load investigations and interpretation summary.",
+      );
     } finally {
       setLoadingList(false);
     }
@@ -111,6 +127,7 @@ export default function InterpretationSettings() {
   }, []);
 
   async function refreshSummaryOnly() {
+    setLoadingSummary(true);
     try {
       const summaryRes = await api.getInterpretationDesignSummary();
       const map = {};
@@ -120,6 +137,8 @@ export default function InterpretationSettings() {
       setSummaryMap(map);
     } catch {
       // Non-fatal: full catalogue list remains intact.
+    } finally {
+      setLoadingSummary(false);
     }
   }
 
@@ -139,22 +158,30 @@ export default function InterpretationSettings() {
     setTemplates(extracted);
     setSyncSeed((n) => n + 1);
     setDirty(false);
-    setReason('');
-    setNotice('');
-    setErrorMessage('');
+    setReason("");
+    setNotice("");
+    setErrorMessage("");
     setShowPreview(false);
     if (testObj) setSelectedTest(testObj);
   }
 
-  async function selectInvestigation(testObj, { startWithBlankIfEmpty = false } = {}) {
-    if (dirty && !window.confirm('Discard unsaved interpretation edits for the current investigation?')) {
+  async function selectInvestigation(
+    testObj,
+    { startWithBlankIfEmpty = false } = {},
+  ) {
+    if (
+      dirty &&
+      !window.confirm(
+        "Discard unsaved interpretation edits for the current investigation?",
+      )
+    ) {
       return;
     }
     const tid = String(testObj.id || testObj._id);
     setSelectedTest(testObj);
     setLoadingRecord(true);
-    setErrorMessage('');
-    setNotice('');
+    setErrorMessage("");
+    setNotice("");
     try {
       const data = await api.getReportDesign(tid);
       const activeConfig = data?.draft ?? data?.approved;
@@ -177,34 +204,39 @@ export default function InterpretationSettings() {
         setDirty(false);
       }
       setSyncSeed((n) => n + 1);
-      setReason('');
+      setReason("");
       setShowPreview(false);
     } catch (error) {
-      setErrorMessage(error.message || 'Failed to load interpretation configuration.');
+      setErrorMessage(
+        error.message || "Failed to load interpretation configuration.",
+      );
     } finally {
       setLoadingRecord(false);
     }
   }
 
   const filteredTests = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = appliedSearch;
     return tests.filter((t) => {
       const tid = String(t.id || t._id);
       const summary = summaryMap[tid];
       const count = summary?.templateCount || 0;
-      if (categoryFilter !== 'All' && String(t.category || '').toLowerCase() !== categoryFilter.toLowerCase()) {
+      if (
+        categoryFilter !== "All" &&
+        String(t.category || "").toLowerCase() !== categoryFilter.toLowerCase()
+      ) {
         return false;
       }
-      if (configFilter === 'configured' && count === 0) return false;
-      if (configFilter === 'unconfigured' && count > 0) return false;
+      if (configFilter === "configured" && count === 0) return false;
+      if (configFilter === "unconfigured" && count > 0) return false;
       if (!q) return true;
       const haystack = [t.name, t.shortName, t.code, t.testCode, t.category]
         .filter(Boolean)
-        .join(' ')
+        .join(" ")
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [tests, summaryMap, searchQuery, categoryFilter, configFilter]);
+  }, [tests, summaryMap, appliedSearch, categoryFilter, configFilter]);
 
   const pageCount = Math.max(1, Math.ceil(filteredTests.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -213,20 +245,29 @@ export default function InterpretationSettings() {
 
   useEffect(() => {
     setPage(1);
-  }, [searchQuery, categoryFilter, configFilter, pageSize]);
+  }, [appliedSearch, categoryFilter, configFilter, pageSize]);
+
+  useEffect(() => {
+    if (tableScrollRef.current) tableScrollRef.current.scrollTop = 0;
+  }, [currentPage, appliedSearch, categoryFilter, configFilter, pageSize]);
 
   function updateTemplate(index, patch) {
-    setTemplates((prev) => prev.map((tpl, i) => (i === index ? { ...tpl, ...patch } : tpl)));
+    setTemplates((prev) =>
+      prev.map((tpl, i) => (i === index ? { ...tpl, ...patch } : tpl)),
+    );
     setDirty(true);
-    setErrorMessage('');
-    setNotice('');
+    setErrorMessage("");
+    setNotice("");
   }
 
   function addTemplate() {
     if (templates.length >= 20) return;
-    setTemplates((prev) => [...prev, createBlankInterpretationTemplate(prev.length)]);
+    setTemplates((prev) => [
+      ...prev,
+      createBlankInterpretationTemplate(prev.length),
+    ]);
     setDirty(true);
-    setErrorMessage('');
+    setErrorMessage("");
   }
 
   function moveTemplate(index, delta) {
@@ -243,17 +284,24 @@ export default function InterpretationSettings() {
 
   function removeTemplate(index) {
     const target = templates[index];
-    if (!window.confirm(`Remove interpretation "${target?.title || `#${index + 1}`}"?`)) return;
-    setTemplates((prev) => prev.filter((_, i) => i !== index).map((t, i) => ({ ...t, order: i })));
+    if (
+      !window.confirm(
+        `Remove interpretation "${target?.title || `#${index + 1}`}"?`,
+      )
+    )
+      return;
+    setTemplates((prev) =>
+      prev.filter((_, i) => i !== index).map((t, i) => ({ ...t, order: i })),
+    );
     setDirty(true);
-    setErrorMessage('');
+    setErrorMessage("");
   }
 
   function validateTemplatesBeforeSave(list) {
     for (let i = 0; i < list.length; i += 1) {
       const tpl = list[i];
       if (!hasMeaningfulInterpretationContent(tpl.contentHtml)) {
-        return `Interpretation #${i + 1} (${tpl.title || 'Untitled'}) is empty. Add content or remove it before saving.`;
+        return `Interpretation #${i + 1} (${tpl.title || "Untitled"}) is empty. Add content or remove it before saving.`;
       }
     }
     return null;
@@ -266,17 +314,18 @@ export default function InterpretationSettings() {
       setErrorMessage(validationErr);
       return;
     }
-    const cleanReason = reason.trim();
-    if (cleanReason.length < 3) {
-      setErrorMessage('Please provide a change reason (minimum 3 characters).');
-      return;
-    }
+    const cleanReason = reason.trim().length >= 3
+      ? reason.trim()
+      : "Saved interpretation draft";
     setBusy(true);
-    setErrorMessage('');
-    setNotice('');
+    setErrorMessage("");
+    setNotice("");
     try {
       const tid = String(selectedTest.id || selectedTest._id);
-      const nextSettings = buildTestDesignSettingsWithTemplates(baseSettings, templates);
+      const nextSettings = buildTestDesignSettingsWithTemplates(
+        baseSettings,
+        templates,
+      );
       const updated = await api.saveReportDesign({
         testId: tid,
         revision: record.revision,
@@ -285,7 +334,7 @@ export default function InterpretationSettings() {
         settings: nextSettings,
       });
       hydrateEditorFromRecord(updated, selectedTest);
-      setNotice('Interpretation draft saved.');
+      setNotice("Interpretation draft saved.");
       await refreshSummaryOnly();
     } catch (error) {
       setErrorMessage(error.details?.[0]?.message || error.message);
@@ -303,27 +352,29 @@ export default function InterpretationSettings() {
         return;
       }
     }
-    const cleanReason = reason.trim();
-    if (cleanReason.length < 3) {
-      setErrorMessage('Please provide an approval reason (minimum 3 characters).');
-      return;
-    }
+    const customReason = reason.trim();
+    const cleanReason = customReason.length >= 3 ? customReason : "Approved interpretation configuration";
     setBusy(true);
-    setErrorMessage('');
-    setNotice('');
+    setErrorMessage("");
+    setNotice("");
     try {
       const tid = String(selectedTest.id || selectedTest._id);
       let workingRevision = record.revision;
       if (dirty || !record.draft) {
-        const nextSettings = buildTestDesignSettingsWithTemplates(baseSettings, templates);
+        const nextSettings = buildTestDesignSettingsWithTemplates(
+          baseSettings,
+          templates,
+        );
         const drafted = await api.saveReportDesign({
           testId: tid,
           revision: workingRevision,
-          reason: cleanReason,
+          reason: customReason.length >= 3 ? customReason : "Saved interpretation draft",
           enabled,
           settings: nextSettings,
         });
         workingRevision = drafted.revision;
+        setRecord(drafted);
+        setDirty(false);
       }
       const approved = await api.approveReportDesign({
         testId: tid,
@@ -332,7 +383,9 @@ export default function InterpretationSettings() {
       });
       hydrateEditorFromRecord(approved, selectedTest);
       publishClinicalConfigurationChange();
-      setNotice(`Interpretation templates approved (v${approved.approved?.version || 1}).`);
+      setNotice(
+        `Interpretation templates approved (v${approved.approved?.version || 1}).`,
+      );
       await refreshSummaryOnly();
     } catch (error) {
       setErrorMessage(error.details?.[0]?.message || error.message);
@@ -345,12 +398,19 @@ export default function InterpretationSettings() {
     if (!selectedTest || !record?.draft) return;
     const cleanReason = reason.trim();
     if (cleanReason.length < 3) {
-      setErrorMessage('Enter a change reason (minimum 3 characters) to discard the draft.');
+      setErrorMessage(
+        "Enter a change reason (minimum 3 characters) to discard the draft.",
+      );
       return;
     }
-    if (!window.confirm('Discard the saved interpretation draft for this investigation?')) return;
+    if (
+      !window.confirm(
+        "Discard the saved interpretation draft for this investigation?",
+      )
+    )
+      return;
     setBusy(true);
-    setErrorMessage('');
+    setErrorMessage("");
     try {
       const tid = String(selectedTest.id || selectedTest._id);
       const updated = await api.discardReportDesign({
@@ -359,7 +419,7 @@ export default function InterpretationSettings() {
         reason: cleanReason,
       });
       hydrateEditorFromRecord(updated, selectedTest);
-      setNotice('Saved draft discarded.');
+      setNotice("Saved draft discarded.");
       await refreshSummaryOnly();
     } catch (error) {
       setErrorMessage(error.details?.[0]?.message || error.message);
@@ -369,17 +429,29 @@ export default function InterpretationSettings() {
   }
 
   async function removeAllFromTableRow(testObj) {
-    if (!window.confirm(`Remove all interpretation templates from "${testObj.name}"?`)) return;
-    const userReason = window.prompt('Enter audit reason for removing interpretations (min 3 chars):', 'Removed master interpretations');
+    if (
+      !window.confirm(
+        `Remove all interpretation templates from "${testObj.name}"?`,
+      )
+    )
+      return;
+    const userReason = window.prompt(
+      "Enter audit reason for removing interpretations (min 3 chars):",
+      "Removed master interpretations",
+    );
     if (!userReason || userReason.trim().length < 3) return;
     setBusy(true);
-    setErrorMessage('');
-    setNotice('');
+    setErrorMessage("");
+    setNotice("");
     try {
       const tid = String(testObj.id || testObj._id);
       const current = await api.getReportDesign(tid);
-      const activeSettings = current?.draft?.settings ?? current?.approved?.settings ?? {};
-      const clearedSettings = buildTestDesignSettingsWithTemplates(activeSettings, []);
+      const activeSettings =
+        current?.draft?.settings ?? current?.approved?.settings ?? {};
+      const clearedSettings = buildTestDesignSettingsWithTemplates(
+        activeSettings,
+        [],
+      );
       const drafted = await api.saveReportDesign({
         testId: tid,
         revision: current.revision,
@@ -399,7 +471,7 @@ export default function InterpretationSettings() {
       setNotice(`Removed interpretations for ${testObj.name}.`);
       await refreshSummaryOnly();
     } catch (error) {
-      setErrorMessage(error.message || 'Unable to remove interpretations.');
+      setErrorMessage(error.message || "Unable to remove interpretations.");
     } finally {
       setBusy(false);
     }
@@ -409,12 +481,19 @@ export default function InterpretationSettings() {
     if (!selectedTest || !record) return;
     const cleanReason = reason.trim();
     if (cleanReason.length < 3) {
-      setErrorMessage('Enter a change reason (minimum 3 characters) before restoring a previous version.');
+      setErrorMessage(
+        "Enter a change reason (minimum 3 characters) before restoring a previous version.",
+      );
       return;
     }
-    if (!window.confirm(`Restore approved version v${version} as the active configuration?`)) return;
+    if (
+      !window.confirm(
+        `Restore approved version v${version} as the active configuration?`,
+      )
+    )
+      return;
     setBusy(true);
-    setErrorMessage('');
+    setErrorMessage("");
     try {
       const tid = String(selectedTest.id || selectedTest._id);
       const restored = await api.restoreReportDesign({
@@ -428,14 +507,17 @@ export default function InterpretationSettings() {
       setNotice(`Restored approved version v${version}.`);
       await refreshSummaryOnly();
     } catch (error) {
-      setErrorMessage(error.message || 'Unable to restore version.');
+      setErrorMessage(error.message || "Unable to restore version.");
     } finally {
       setBusy(false);
     }
   }
 
   const configuredCount = useMemo(
-    () => tests.filter((t) => (summaryMap[String(t.id || t._id)]?.templateCount || 0) > 0).length,
+    () =>
+      tests.filter(
+        (t) => (summaryMap[String(t.id || t._id)]?.templateCount || 0) > 0,
+      ).length,
     [tests, summaryMap],
   );
 
@@ -445,32 +527,40 @@ export default function InterpretationSettings() {
         <div>
           <span className="eyebrow">SYSTEM SETTINGS · CLINICAL MASTER</span>
           <h1>Interpretation Settings</h1>
-          <p className="interp-settings-subtitle">
+          {/* <p className="interp-settings-subtitle">
             Configure reusable rich-text paragraphs, reference comments, and clinical tables for every investigation in your catalogue.
-          </p>
+          </p> */}
         </div>
         <div className="interp-settings-metrics">
-          <div className="interp-stat-pill">
-            <strong>{tests.length}</strong>
+          <div className="interp-stat-pill" aria-busy={loadingList}>
+            {loadingList
+              ? <span className="interp-loading interp-page-spinner" role="status" aria-label="Loading investigation count" />
+              : <strong>{listError ? "—" : tests.length}</strong>}
             <span>Investigations</span>
           </div>
-          <div className="interp-stat-pill">
-            <strong>{configuredCount}</strong>
+          <div className="interp-stat-pill" aria-busy={loadingList || loadingSummary}>
+            {loadingList || loadingSummary
+              ? <span className="interp-loading interp-page-spinner" role="status" aria-label="Loading configured count" />
+              : <strong>{listError ? "—" : configuredCount}</strong>}
             <span>Configured</span>
           </div>
           <button
             type="button"
-            className="secondary small"
+            className="secondary interp-stat-pill interp-refresh"
             onClick={loadCatalogueAndSummary}
             disabled={loadingList}
           >
-            <LuRefreshCw /> Refresh
+            <LuRefreshCw aria-hidden="true" />
+            <span>Refresh</span>
           </button>
         </div>
       </header>
 
       {/* Filter Bar */}
-      <section className="interp-filter-bar panel" aria-label="Investigation filters">
+      <section
+        className="interp-filter-bar panel"
+        aria-label="Investigation filters"
+      >
         <div className="interp-search-field">
           <LuSearch aria-hidden="true" />
           <input
@@ -514,11 +604,11 @@ export default function InterpretationSettings() {
 
       {/* Investigations Table */}
       <section className="interp-table-card panel">
-        <div className="interp-table-wrap">
+        <div className="interp-table-wrap" ref={tableScrollRef}>
           <table className="interp-master-table">
             <thead>
               <tr>
-                <th>#</th>
+                <th>S.NO</th>
                 <th>Investigation Name</th>
                 <th>Category</th>
                 <th>Type</th>
@@ -533,7 +623,11 @@ export default function InterpretationSettings() {
               {loadingList ? (
                 <tr>
                   <td colSpan={9} className="interp-table-empty">
-                    <span className="interp-loading" role="status" aria-label="Loading catalogue investigations" />
+                    <span
+                      className="interp-loading"
+                      role="status"
+                      aria-label="Loading catalogue investigations"
+                    />
                   </td>
                 </tr>
               ) : filteredTests.length === 0 ? (
@@ -547,45 +641,53 @@ export default function InterpretationSettings() {
                   const tid = String(t.id || t._id);
                   const sum = summaryMap[tid];
                   const count = sum?.templateCount || 0;
-                  const isSelected = selectedTest && String(selectedTest.id || selectedTest._id) === tid;
+                  const isSelected =
+                    selectedTest &&
+                    String(selectedTest.id || selectedTest._id) === tid;
                   return (
-                    <tr key={tid} className={isSelected ? 'selected-row' : ''}>
+                    <tr key={tid} className={isSelected ? "selected-row" : ""}>
                       <td>{pageStart + index + 1}</td>
                       <td>
                         <div className="interp-test-name">{t.name}</div>
                         {(t.shortName || t.code || t.testCode) && (
                           <div className="interp-test-meta">
-                            {[t.shortName, t.code || t.testCode].filter(Boolean).join(' · ')}
+                            {[t.shortName, t.code || t.testCode]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </div>
                         )}
                       </td>
                       <td>{t.category}</td>
                       <td>{formatTestType(t)}</td>
                       <td>
-                        <span className={`interp-count-badge ${count > 0 ? 'configured' : ''}`}>
+                        <span
+                          className={`interp-count-badge ${count > 0 ? "configured" : ""}`}
+                        >
                           {count}
                         </span>
                       </td>
                       <td>
                         {count === 0
-                          ? '—'
+                          ? "—"
                           : sum?.hasLegacyOnly
-                            ? 'Legacy Preset'
+                            ? "Legacy Preset"
                             : sum?.autoLoadCount > 0
                               ? `Auto-Load (${sum.autoLoadCount}/${count})`
-                              : 'Manual Only'}
+                              : "Manual Only"}
                       </td>
                       <td>
                         {count === 0
-                          ? '—'
+                          ? "—"
                           : sum?.hasLegacyOnly
-                            ? 'Legacy'
+                            ? "Legacy"
                             : sum?.visibleCount > 0
                               ? `Shown (${sum.visibleCount}/${count})`
-                              : 'Hidden'}
+                              : "Hidden"}
                       </td>
                       <td>
-                        <span className={`interp-status-badge ${sum?.hasDraft ? 'draft' : sum?.approvedVersion ? 'approved' : 'none'}`}>
+                        <span
+                          className={`interp-status-badge ${sum?.hasDraft ? "draft" : sum?.approvedVersion ? "approved" : "none"}`}
+                        >
                           {formatApprovalLabel(sum)}
                         </span>
                       </td>
@@ -593,12 +695,17 @@ export default function InterpretationSettings() {
                         <div className="interp-row-actions">
                           <button
                             type="button"
-                            className={count > 0 ? 'secondary small' : 'small'}
+                            className={count > 0 ? "secondary small interp-edit-btn" : "small"}
+                            aria-label={count > 0 ? `Edit interpretation for ${t.name}` : undefined}
                             onClick={() =>
-                              selectInvestigation(t, { startWithBlankIfEmpty: count === 0 })
+                              selectInvestigation(t, {
+                                startWithBlankIfEmpty: count === 0,
+                              })
                             }
                           >
-                            {count > 0 ? 'Edit Interpretation' : 'Add Interpretation'}
+                            {count > 0
+                              ? "Edit"
+                              : "Add Interpretation"}
                           </button>
                           {count > 0 && (
                             <button
@@ -607,6 +714,7 @@ export default function InterpretationSettings() {
                               disabled={busy}
                               onClick={() => removeAllFromTableRow(t)}
                               title="Remove all interpretations for this investigation"
+                              aria-label={`Remove interpretations for ${t.name}`}
                             >
                               <LuTrash2 />
                             </button>
@@ -620,25 +728,74 @@ export default function InterpretationSettings() {
             </tbody>
           </table>
         </div>
-        {!loadingList && !listError && <nav className="interp-pagination" aria-label="Investigation pagination">
-          <span role="status">
-            {`Showing ${filteredTests.length ? pageStart + 1 : 0}–${Math.min(pageStart + pageSize, filteredTests.length)} of ${filteredTests.length} investigations`}
-          </span>
-          <label>
-            Rows per page{' '}
-            <select value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))}>
-              {[25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
-            </select>
-          </label>
-          <button type="button" className="secondary small" disabled={loadingList || currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
-          <span>Page {currentPage} of {pageCount}</span>
-          <button type="button" className="secondary small" disabled={loadingList || currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Next</button>
-        </nav>}
+        {!loadingList && !listError && (
+          <nav
+            className="interp-pagination"
+            aria-label="Investigation pagination"
+          >
+            <span role="status">
+              {`Showing ${filteredTests.length ? pageStart + 1 : 0}–${Math.min(pageStart + pageSize, filteredTests.length)} of ${filteredTests.length} investigations`}
+            </span>
+            <div className="interp-pagination-controls">
+              <label className="interp-page-size">
+                Rows per page{" "}
+                <select
+                  value={pageSize}
+                  onChange={(event) => setPageSize(Number(event.target.value))}
+                >
+                  {[25, 50, 100].map((size) => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="interp-page-navigation">
+                <button
+                  type="button"
+                  className="secondary small"
+                  aria-label="Previous page"
+                  disabled={pagePending || currentPage === 1}
+                  aria-busy={pagePending && pageDirection === "previous"}
+                  onClick={() => {
+                    setPageDirection("previous");
+                    startPageTransition(() => setPage(currentPage - 1));
+                  }}
+                >
+                  {pagePending && pageDirection === "previous"
+                    ? <span className="interp-loading interp-page-spinner" aria-hidden="true" />
+                    : <LuChevronLeft aria-hidden="true" />}
+                </button>
+                <span>
+                  Page <strong>{currentPage}</strong> of {pageCount}
+                </span>
+                <button
+                  type="button"
+                  className="secondary small"
+                  aria-label="Next page"
+                  disabled={pagePending || currentPage === pageCount}
+                  aria-busy={pagePending && pageDirection === "next"}
+                  onClick={() => {
+                    setPageDirection("next");
+                    startPageTransition(() => setPage(currentPage + 1));
+                  }}
+                >
+                  {pagePending && pageDirection === "next"
+                    ? <span className="interp-loading interp-page-spinner" aria-hidden="true" />
+                    : <LuChevronRight aria-hidden="true" />}
+                </button>
+              </div>
+            </div>
+          </nav>
+        )}
       </section>
 
       {/* Selected Investigation Master Editor */}
       {selectedTest && (
-        <section className="interp-editor-workspace panel" aria-label="Configure Investigation Interpretations">
+        <section
+          className="interp-editor-workspace panel"
+          aria-label="Configure Investigation Interpretations"
+        >
           <div className="interp-editor-head">
             <div>
               <span className="eyebrow">
@@ -646,9 +803,11 @@ export default function InterpretationSettings() {
               </span>
               <h2>{selectedTest.name}</h2>
               <p className="interp-editor-status">
-                {record?.approved ? `Approved v${record.approved.version}` : 'No approved configuration yet'}
-                {record?.draft ? ' · Unapproved Draft Saved' : ''}
-                {dirty ? ' · Unsaved Changes' : ''}
+                {record?.approved
+                  ? `Approved v${record.approved.version}`
+                  : "No approved configuration yet"}
+                {record?.draft ? " · Unapproved Draft Saved" : ""}
+                {dirty ? " · Unsaved Changes" : ""}
               </p>
             </div>
             <div className="interp-editor-head-actions">
@@ -658,7 +817,7 @@ export default function InterpretationSettings() {
                 disabled={templates.length === 0}
                 onClick={() => setShowPreview((v) => !v)}
               >
-                <LuEye /> {showPreview ? 'Hide Preview' : 'Preview'}
+                <LuEye /> {showPreview ? "Hide Preview" : "Preview"}
               </button>
               <button
                 type="button"
@@ -673,7 +832,11 @@ export default function InterpretationSettings() {
 
           {loadingRecord ? (
             <div className="interp-loading-area">
-              <span className="interp-loading" role="status" aria-label="Loading investigation configuration" />
+              <span
+                className="interp-loading"
+                role="status"
+                aria-label="Loading investigation configuration"
+              />
             </div>
           ) : (
             <>
@@ -689,9 +852,12 @@ export default function InterpretationSettings() {
                   }}
                 />
                 <span>
-                  <strong>Enable interpretation & report design for this investigation</strong>
+                  <strong>
+                    Enable interpretation & report design for this investigation
+                  </strong>
                   <small id="interp-master-enable-help">
-                    Master switch for this investigation’s templates and custom report design. Changes take effect after Approve &amp; Save.
+                    Master switch for this investigation’s templates and custom
+                    report design. Changes take effect after Approve &amp; Save.
                   </small>
                 </span>
               </label>
@@ -699,7 +865,10 @@ export default function InterpretationSettings() {
               {templates.length === 0 ? (
                 <div className="interp-empty-templates">
                   <LuFileText size={28} />
-                  <p>No interpretation templates configured for {selectedTest.name}.</p>
+                  <p>
+                    No interpretation templates configured for{" "}
+                    {selectedTest.name}.
+                  </p>
                   <button type="button" onClick={addTemplate}>
                     <LuPlus /> Add Interpretation
                   </button>
@@ -709,16 +878,22 @@ export default function InterpretationSettings() {
                   {templates.map((tpl, idx) => (
                     <article key={tpl.id} className="interp-template-card">
                       <div className="interp-template-card-head">
-                        <div className="interp-template-order-badge">#{idx + 1}</div>
+                        <div className="interp-template-order-badge">
+                          #{idx + 1}
+                        </div>
                         <div className="interp-template-title-wrap">
-                          <label htmlFor={`tpl-title-${tpl.id}`}>Interpretation Heading</label>
+                          <label htmlFor={`tpl-title-${tpl.id}`}>
+                            Interpretation Heading
+                          </label>
                           <input
                             id={`tpl-title-${tpl.id}`}
                             type="text"
                             maxLength={200}
                             value={tpl.title}
                             disabled={busy}
-                            onChange={(e) => updateTemplate(idx, { title: e.target.value })}
+                            onChange={(e) =>
+                              updateTemplate(idx, { title: e.target.value })
+                            }
                             placeholder="e.g., Clinical Interpretation, Peripheral Blood Findings…"
                           />
                         </div>
@@ -771,7 +946,11 @@ export default function InterpretationSettings() {
                             type="checkbox"
                             checked={tpl.defaultVisible !== false}
                             disabled={busy}
-                            onChange={(e) => updateTemplate(idx, { defaultVisible: e.target.checked })}
+                            onChange={(e) =>
+                              updateTemplate(idx, {
+                                defaultVisible: e.target.checked,
+                              })
+                            }
                           />
                           <span>Show in Report</span>
                         </label>
@@ -780,7 +959,11 @@ export default function InterpretationSettings() {
                             type="checkbox"
                             checked={tpl.autoLoadOnBooking !== false}
                             disabled={busy}
-                            onChange={(e) => updateTemplate(idx, { autoLoadOnBooking: e.target.checked })}
+                            onChange={(e) =>
+                              updateTemplate(idx, {
+                                autoLoadOnBooking: e.target.checked,
+                              })
+                            }
                           />
                           <span>Automatically Load on New Booking</span>
                         </label>
@@ -790,7 +973,9 @@ export default function InterpretationSettings() {
                         value={tpl.contentHtml}
                         externalSyncKey={syncSeed}
                         disabled={busy}
-                        onChange={(html) => updateTemplate(idx, { contentHtml: html })}
+                        onChange={(html) =>
+                          updateTemplate(idx, { contentHtml: html })
+                        }
                         ariaLabel={`${selectedTest.name} - ${tpl.title || `Interpretation ${idx + 1}`}`}
                       />
                     </article>
@@ -799,14 +984,28 @@ export default function InterpretationSettings() {
               )}
 
               {showPreview && templates.length > 0 && (
-                <section className="interp-preview-box" aria-label="Interpretation Report Preview">
+                <section
+                  className="interp-preview-box"
+                  aria-label="Interpretation Report Preview"
+                >
                   <div className="interp-preview-head">
-                    <strong>Report Rendering Preview ({selectedTest.name})</strong>
-                    <span>Only templates checked &ldquo;Show in Report&rdquo; appear on printed PDFs.</span>
+                    <strong>
+                      Report Rendering Preview ({selectedTest.name})
+                    </strong>
+                    <span>
+                      Only templates checked &ldquo;Show in Report&rdquo; appear
+                      on printed PDFs.
+                    </span>
                   </div>
                   <div className="interp-preview-paper">
-                    {templates.filter((t) => t.defaultVisible !== false && hasMeaningfulInterpretationContent(t.contentHtml)).length === 0 ? (
-                      <p className="interp-preview-none">No visible templates with content to render.</p>
+                    {templates.filter(
+                      (t) =>
+                        t.defaultVisible !== false &&
+                        hasMeaningfulInterpretationContent(t.contentHtml),
+                    ).length === 0 ? (
+                      <p className="interp-preview-none">
+                        No visible templates with content to render.
+                      </p>
                     ) : (
                       templates
                         .filter((t) => t.defaultVisible !== false)
@@ -827,7 +1026,7 @@ export default function InterpretationSettings() {
               <div className="interp-approval-bar">
                 <div className="interp-reason-field">
                   <label htmlFor="interp-change-reason">
-                    Change / Approval Reason (required, min 3 chars)
+                    Change / Approval Reason (optional when saving or approving)
                   </label>
                   <input
                     id="interp-change-reason"
@@ -836,7 +1035,7 @@ export default function InterpretationSettings() {
                     value={reason}
                     disabled={busy}
                     onChange={(e) => setReason(e.target.value)}
-                    placeholder="e.g., Added structured clinical interpretation table and follow-up comments"
+                    placeholder="Add an audit note (at least 3 characters)"
                   />
                 </div>
                 <div className="interp-approval-actions">
@@ -874,27 +1073,38 @@ export default function InterpretationSettings() {
                 </div>
               )}
               {notice && (
-                <div className="interp-alert interp-alert-success" role="status">
+                <div
+                  className="interp-alert interp-alert-success"
+                  role="status"
+                >
                   {notice}
                 </div>
               )}
 
               {record?.history?.length > 0 && (
                 <details className="interp-history-details">
-                  <summary>Approval History ({record.history.length} versions)</summary>
+                  <summary>
+                    Approval History ({record.history.length} versions)
+                  </summary>
                   <div className="interp-history-list">
                     {record.history
                       .slice()
                       .reverse()
                       .map((entry) => (
-                        <div key={entry.version} className="interp-history-item">
+                        <div
+                          key={entry.version}
+                          className="interp-history-item"
+                        >
                           <div>
-                            <strong>Version {entry.version}</strong> · {entry.reason}
+                            <strong>Version {entry.version}</strong> ·{" "}
+                            {entry.reason}
                             <div className="interp-history-date">
-                              {new Date(entry.at).toLocaleString()} · {entry.enabled ? 'Enabled' : 'Disabled'} ·{' '}
-                              {(entry.settings?.interpretationTemplates?.length ??
+                              {new Date(entry.at).toLocaleString()} ·{" "}
+                              {entry.enabled ? "Enabled" : "Disabled"} ·{" "}
+                              {entry.settings?.interpretationTemplates
+                                ?.length ??
                                 entry.settings?.interpretations?.length ??
-                                0)}{' '}
+                                0}{" "}
                               templates
                             </div>
                           </div>

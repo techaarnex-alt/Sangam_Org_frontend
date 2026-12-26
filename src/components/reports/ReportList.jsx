@@ -26,6 +26,7 @@ export default function ReportList({
   onOpen,
   onResults,
   onEdit,
+  showSerialNumber = false,
   emptyMessage = 'No reports created yet.',
 }) {
   return (
@@ -33,6 +34,7 @@ export default function ReportList({
       <table className="app-table">
         <thead>
           <tr>
+            {showSerialNumber && <th scope="col">S.No</th>}
             <th>Report no.</th>
             <th>Patient</th>
             <th>Investigations</th>
@@ -43,12 +45,13 @@ export default function ReportList({
         </thead>
         <tbody>
           {reports.length ? (
-            reports.map((report) => {
+            reports.map((report, index) => {
               const patient = patients.find(
                 (item) => item.id === report.patientId
               );
               return (
                 <tr key={report.id}>
+                  {showSerialNumber && <td>{index + 1}</td>}
                   <td>
                     <b>{report.number}</b>
                   </td>
@@ -112,7 +115,7 @@ export default function ReportList({
             })
           ) : (
             <tr>
-              <td colSpan="6" className="empty">
+              <td colSpan={showSerialNumber ? 7 : 6} className="empty">
                 {emptyMessage}
               </td>
             </tr>

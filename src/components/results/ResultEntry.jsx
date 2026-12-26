@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { LuArrowLeft, LuSearch, LuX } from 'react-icons/lu';
 import { useApp } from '../../context/AppContext';
 import { patientName } from '../../utils/helpers';
 import ReportList from '../reports/ReportList';
@@ -34,8 +35,9 @@ export default function ResultEntry() {
 
       {selected ? (
         <>
-          <button type="button" className="result-entry-back" onClick={() => setSelectedReportId(null)}>
-            Back to pending results
+          <button type="button" className="secondary result-entry-back" aria-label="Back to pending results" onClick={() => setSelectedReportId(null)}>
+            <LuArrowLeft aria-hidden="true" />
+            Pending Results
           </button>
           <ResultForm
             key={selected.report.id}
@@ -47,18 +49,23 @@ export default function ResultEntry() {
       ) : (
         <section className="panel result-queue">
           <div className="result-queue-header">
-            <h2>Pending results ({pendingReports.length})</h2>
-            <label>
-              Search pending results
+            <h2>Pending results <span className="result-queue-count">{query ? `${visibleReports.length} / ${pendingReports.length}` : pendingReports.length}</span></h2>
+            <div className="result-queue-search">
+              <LuSearch aria-hidden="true" />
               <input
                 type="search"
+                aria-label="Search pending results"
                 placeholder="Patient name, ID, mobile or report number"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
-            </label>
+              {search && <button type="button" className="secondary result-queue-clear" aria-label="Clear search" onClick={() => setSearch('')}>
+                <LuX aria-hidden="true" />
+              </button>}
+            </div>
           </div>
           <ReportList
+            showSerialNumber
             reports={visibleReports.map(({ report }) => report)}
             patients={data.patients}
             onResults={(report) => setSelectedReportId(report.id)}

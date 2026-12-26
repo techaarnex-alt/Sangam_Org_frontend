@@ -379,3 +379,80 @@
     gap: 10px;
   }
 }
+.abnormal-settings-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100px;
+  margin: 0;
+}
+
+.abnormal-settings-spinner {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  box-sizing: border-box;
+  border: 3px solid #efd5da;
+  border-top-color: #b50620;
+  border-radius: 50%;
+  animation: abnormal-settings-spin 700ms linear infinite;
+}
+
+@keyframes abnormal-settings-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .abnormal-settings-spinner { animation: none; }
+}
+
+.abnormal-settings .abnormal-icon-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.abnormal-icon-label > svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+
+.abnormal-settings :is(legend, .abnormal-setting-field) .abnormal-icon-label > svg {
+  color: #9b2736;
+}
+
+.abnormal-settings .abnormal-setting-field :is(input, select),
+.abnormal-settings .abnormal-settings-actions button {
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .abnormal-settings :is(.abnormal-preview-samples, .settings-notice-box) {
+    animation: abnormal-feedback-in 150ms ease-out both;
+  }
+}
+
+@keyframes abnormal-feedback-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .abnormal-settings .abnormal-setting-field :is(input, select),
+  .abnormal-settings .abnormal-settings-actions button {
+    transition: none;
+  }
+}
+
+.abnormal-settings-preview:focus-visible {
+  outline: 2px solid #9b2736;
+  outline-offset: 3px;
+}
+
+.abnormal-preview-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #6b5a41;
+}
+
