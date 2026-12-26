@@ -153,3 +153,12 @@
   color: #947f5b;
   font-size: 10px;
 }
+.doctor-row-actions {
+  white-space: nowrap;
+}
+
+.doctor-row-actions .doctor-delete {
+  margin-inline-start: 8px;
+  color: #9b2736;
+}
+

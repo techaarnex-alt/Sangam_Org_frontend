@@ -193,6 +193,11 @@ export const api = {
   getDashboardStats: () => request('/dashboard/stats'),
   getReportNotifications: () => request('/dashboard/report-notifications'),
   getReportDesign: (testId) => request('/report-design', { params: testId ? { testId } : undefined }),
+  getInterpretationDesignSummary: () => request('/report-design/interpretations/summary'),
+  getApprovedInterpretationTemplates: (testIds = []) =>
+    request('/report-design/approved-templates', {
+      params: { testIds: (testIds || []).filter(Boolean).join(',') },
+    }),
   previewReportDesign: (body) => request('/report-design/preview', { method: 'POST', body, readOnly: true }),
   saveReportDesign: (body) => request('/report-design/draft', { method: 'PUT', body }),
   discardReportDesign: (body) => request('/report-design/draft', { method: 'DELETE', body }),

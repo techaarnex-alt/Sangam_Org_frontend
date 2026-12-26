@@ -3,6 +3,7 @@ import { useApp } from "../../context/AppContext";
 import AbnormalResultSettings from "./AbnormalResultSettings";
 import "../settings/Settings.css";
 import ReportDesigner from "./ReportDesigner";
+import InterpretationSettings from "./InterpretationSettings";
 
 export default function SystemSettings({ section }) {
   const { currentUser } = useApp();
@@ -17,7 +18,13 @@ export default function SystemSettings({ section }) {
 
   return (
     <div className="settings-page-wrapper page-container">
-      {section === "printer" ? <ReportDesigner standalone /> : <AbnormalResultSettings canApprove />}
+      {section === "printer" ? (
+        <ReportDesigner standalone />
+      ) : section === "interpretations" ? (
+        <InterpretationSettings />
+      ) : (
+        <AbnormalResultSettings canApprove />
+      )}
     </div>
   );
 }

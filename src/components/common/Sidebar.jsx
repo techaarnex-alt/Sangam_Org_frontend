@@ -2,13 +2,34 @@ import React, { useEffect, useState } from "react";
 import { useApp } from "../../context/AppContext";
 import { SangamMark, NavIcon } from "./Icons";
 import HamburgerIcon from "./HamburgerIcon";
-import { LuActivity, LuChevronDown, LuPlus, LuPrinter, LuUser } from "react-icons/lu";
+import {
+  LuActivity,
+  LuChevronDown,
+  LuFileText,
+  LuPlus,
+  LuPrinter,
+  LuUser,
+} from "react-icons/lu";
 import { RiFormula } from "react-icons/ri";
 import "./Sidebar.css";
 
-const systemSettingsItems = [
-  { key: "system-setting/abnormal-results", label: "Abnormal Result Settings", Icon: LuActivity },
-  { key: "system-setting/printer", label: "Customize Printer", Icon: LuPrinter },
+const baseSystemSettingsItems = [
+  {
+    key: "system-setting/abnormal-results",
+    label: "Abnormal Result Settings",
+    Icon: LuActivity,
+  },
+  {
+    key: "system-setting/printer",
+    label: "Customize Printer",
+    Icon: LuPrinter,
+  },
+  {
+    key: "system-setting/interpretations",
+    label: "Interpretation Settings",
+    Icon: LuFileText,
+    roles: ["administrator", "pathologist"],
+  },
 ];
 
 export default function Sidebar() {
@@ -21,9 +42,15 @@ export default function Sidebar() {
     toggleSidebar,
   } = useApp();
 
+  const systemSettingsItems = baseSystemSettingsItems.filter(
+    (item) => !item.roles || item.roles.includes(currentUser?.role),
+  );
   const isExpanded = !sidebarCollapsed;
-  const systemSettingsActive = view === "system-setting" || systemSettingsItems.some((item) => item.key === view);
-  const [systemSettingsOpen, setSystemSettingsOpen] = useState(systemSettingsActive);
+  const systemSettingsActive =
+    view === "system-setting" ||
+    systemSettingsItems.some((item) => item.key === view);
+  const [systemSettingsOpen, setSystemSettingsOpen] =
+    useState(systemSettingsActive);
   useEffect(() => {
     if (systemSettingsActive) setSystemSettingsOpen(true);
   }, [view, systemSettingsActive]);
@@ -139,33 +166,61 @@ export default function Sidebar() {
                 <div className="sidebar-settings-group" key={key}>
                   <button
                     type="button"
-                    className={"sidebar-nav-item sidebar-settings-parent" + (systemSettingsActive || showChildren ? " group-active" : "")}
+                    className={
+                      "sidebar-nav-item sidebar-settings-parent" +
+                      (systemSettingsActive || showChildren
+                        ? " group-active"
+                        : "")
+                    }
                     onClick={toggleSystemSettings}
                     aria-expanded={showChildren}
                     aria-controls="sidebar-system-settings"
                     aria-label={label}
                     title={isExpanded ? undefined : label}
                   >
-                    <span className="sidebar-icon-wrapper"><NavIcon name={iconName} /></span>
-                    {isExpanded && <>
-                      <span className="sidebar-nav-label">{label}</span>
-                      <LuChevronDown className="sidebar-settings-chevron" aria-hidden="true" />
-                    </>}
+                    <span className="sidebar-icon-wrapper">
+                      <NavIcon name={iconName} />
+                    </span>
+                    {isExpanded && (
+                      <>
+                        <span className="sidebar-nav-label">{label}</span>
+                        <LuChevronDown
+                          className="sidebar-settings-chevron"
+                          aria-hidden="true"
+                        />
+                      </>
+                    )}
                   </button>
-                  <div id="sidebar-system-settings" className="sidebar-settings-children" hidden={!showChildren}>
-                    {systemSettingsItems.map(({ key: childKey, label: childLabel, Icon }, index) => {
-                      const selected = view === childKey || (index === 0 && view === key);
-                      return <button
-                        key={childKey}
-                        className={"sidebar-nav-item sidebar-settings-child" + (selected ? " child-active" : "")}
-                        type="button"
-                        aria-current={selected ? "page" : undefined}
-                        onClick={() => handleNavClick(childKey)}
-                      >
-                        <span className="sidebar-icon-wrapper"><Icon aria-hidden="true" /></span>
-                        <span className="sidebar-nav-label">{childLabel}</span>
-                      </button>;
-                    })}
+                  <div
+                    id="sidebar-system-settings"
+                    className="sidebar-settings-children"
+                    hidden={!showChildren}
+                  >
+                    {systemSettingsItems.map(
+                      ({ key: childKey, label: childLabel, Icon }, index) => {
+                        const selected =
+                          view === childKey || (index === 0 && view === key);
+                        return (
+                          <button
+                            key={childKey}
+                            className={
+                              "sidebar-nav-item sidebar-settings-child" +
+                              (selected ? " child-active" : "")
+                            }
+                            type="button"
+                            aria-current={selected ? "page" : undefined}
+                            onClick={() => handleNavClick(childKey)}
+                          >
+                            <span className="sidebar-icon-wrapper">
+                              <Icon aria-hidden="true" />
+                            </span>
+                            <span className="sidebar-nav-label">
+                              {childLabel}
+                            </span>
+                          </button>
+                        );
+                      },
+                    )}
                   </div>
                 </div>
               );
@@ -212,7 +267,12 @@ export default function Sidebar() {
           {isExpanded && (
             <p className="aarnex-credit">
               Created &amp; Designed by
-              <img src="/Aarnex_Tech.jpeg" alt="Aarnex Tech" width="144" height="48" />
+              <img
+                src="/Aarnex_Tech.jpeg"
+                alt="Aarnex Tech"
+                width="144"
+                height="48"
+              />
             </p>
           )}
         </div>

@@ -122,6 +122,7 @@ export default function App() {
                 {view === "formulas" && <FormulaManagement />}
                 {(view === "system-setting" || view === "system-setting/abnormal-results") && <SystemSettings section="abnormal" />}
                 {view === "system-setting/printer" && <SystemSettings section="printer" />}
+                {view === "system-setting/interpretations" && <SystemSettings section="interpretations" />}
               </Suspense>
             )}
           </div>

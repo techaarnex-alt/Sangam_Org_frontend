@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import FormulaLoader from './FormulaLoader';
 
 const parameterId = (row) => String(row.id || row._id || 'primary');
 const bindingIdentity = (row) => JSON.stringify([
@@ -55,7 +56,7 @@ function Dependency({ dependency, testId, target, formula, parameters, value, on
           </option>)}
         </select>
       </label>
-      {status === 'loading' && <small role="status">Loading dependency sources…</small>}
+      {status === 'loading' && <FormulaLoader label="Loading dependency sources" />}
       {status === 'error' && <small role="alert">External sources could not load. Change the search to retry.</small>}
     </fieldset>
   );
@@ -80,6 +81,8 @@ export default function FormulaAssignment({ formulas, initial, onChange }) {
   const [saved, setSaved] = useState(false);
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [loadingTests, setLoadingTests] = useState(true);
+  const [loadingCategories, setLoadingCategories] = useState(true);
+  const [loadingTest, setLoadingTest] = useState(Boolean(initial.testId));
   const formula = formulas.find((row) => row._id === formulaId && row.activeVersion);
   const version = formula?.versions.find((row) => row.number === formula.activeVersion);
   const parameters = test?.parameters?.length ? test.parameters
@@ -89,12 +92,14 @@ export default function FormulaAssignment({ formulas, initial, onChange }) {
     let current = true;
     api.getCatalogueCategories().then((data) => {
       if (current) setCategories(data.categories || []);
-    }).catch((err) => { if (current) setError(err.message); });
+    }).catch((err) => { if (current) setError(err.message); })
+      .finally(() => { if (current) setLoadingCategories(false); });
     return () => { current = false; };
   }, []);
   useEffect(() => {
     let current = true;
     setLoadingTests(true);
+    setTests([]);
     api.getCatalogueTests(category, { limit: 0, parameterOptions: 1 }).then((rows) => {
       if (current) setTests(rows);
     }).catch((err) => { if (current) setError(err.message); })
@@ -104,12 +109,14 @@ export default function FormulaAssignment({ formulas, initial, onChange }) {
   useEffect(() => {
     let current = true;
     setTest(null);
+    setLoadingTest(Boolean(testId));
     if (!testId) return;
     api.getCatalogueTest(testId).then((row) => {
       if (!current) return;
       setTest(row);
       if (!row.parameters?.length) setTarget('primary');
-    }).catch((err) => { if (current) setError(err.message); });
+    }).catch((err) => { if (current) setError(err.message); })
+      .finally(() => { if (current) setLoadingTest(false); });
     return () => { current = false; };
   }, [testId]);
   useEffect(() => {
@@ -238,14 +245,19 @@ export default function FormulaAssignment({ formulas, initial, onChange }) {
     <section className="panel formula-pane">
       <h2>Parameter mapping</h2>
       <div className="formula-grid">
-        <label>Category<select disabled={busy} value={category} onChange={(e) => {
+        <label><span className="formula-field-caption">Category {loadingCategories && <FormulaLoader label="Loading categories" />}</span><select disabled={busy || loadingCategories} value={category} onChange={(e) => {
+          setLoadingTests(true);
           setCategory(e.target.value); setTestId(''); setTarget('');
         }}><option>All</option>{categories.map(({ name }) => <option key={name}>{name}</option>)}</select></label>
-        <label>Test or panel<select disabled={busy || loadingTests} value={testId} onChange={(e) => {
+        <label><span className="formula-field-caption">Test or panel {loadingTests && <FormulaLoader label="Loading tests and panels" />}</span><select disabled={busy || loadingTests} value={testId} onChange={(e) => {
+          setTest(null); setLoadingTest(Boolean(e.target.value));
           setTestId(e.target.value); setTarget('');
-        }}><option value="">{loadingTests ? 'Loading tests…' : 'Choose a test'}</option>
+        }}><option value="">Choose a test</option>
           {tests.map((row) => <option key={row.id} value={row.id}>{row.name} · {row.code || row.category}</option>)}</select></label>
-        <label>Target parameter<select disabled={busy || !test} value={target} onChange={(e) => setTarget(e.target.value)}>
+        <label><span className="formula-field-caption">Target parameter {(loadingTest || loadingConfig) && <FormulaLoader label={loadingTest ? 'Loading target parameters' : 'Loading parameter configuration'} />}</span><select disabled={busy || loadingTest || !test} value={target} onChange={(e) => {
+          setLoadingConfig(Boolean(e.target.value));
+          setTarget(e.target.value);
+        }}>
           <option value="">Choose a parameter</option>
           {parameters.map((row) => <option key={parameterId(row)} value={parameterId(row)}>{row.name} {row.unit && ' · ' + row.unit}</option>)}
         </select></label>
@@ -255,8 +267,8 @@ export default function FormulaAssignment({ formulas, initial, onChange }) {
           {formulas.filter((row) => row.activeVersion).map((row) => <option key={row._id} value={row._id}>{row.key} · v{row.activeVersion}</option>)}
         </select></label>
       </div>
-      {target && <p>{configStatus}{currentFormula && ' · ' + currentFormula.key}{pending && ' · Draft pending approval'}</p>}
-      {target && version?.definition.dependencies.map((dependency) =>
+      {target && !loadingTest && !loadingConfig && <p>{configStatus}{currentFormula && ' · ' + currentFormula.key}{pending && ' · Draft pending approval'}</p>}
+      {target && test && !loadingConfig && version?.definition.dependencies.map((dependency) =>
         <Dependency key={formulaId + ':' + target + ':' + dependency.variable} {...{ dependency, testId, target, formula, parameters }}
           value={bindings[dependency.variable]} onChange={(row) => {
             setBindings((current) => ({ ...current, [dependency.variable]: row })); setSaved(false);

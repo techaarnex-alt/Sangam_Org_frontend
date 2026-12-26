@@ -3,7 +3,7 @@ html:has(.edit-report-modal[open]) {
 }
 
 dialog.edit-report-modal {
-  width: min(960px, 96vw);
+  width: min(1060px, 96vw);
   max-height: 92dvh;
   margin: auto;
   padding: 0;

@@ -1,5 +1,5 @@
 import { abnormalPresentation } from "../../utils/abnormalPresentation";
-import React from "react";
+import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   testKey,
   categoryForTest,
@@ -11,6 +11,11 @@ import {
   paginateReport,
   resolveApprovedLayout,
 } from "../../utils/reportLayout";
+import {
+  paginateRichInterpretationsWithDOM,
+  selectVisibleReportInterpretations,
+} from "../../utils/richInterpretationPagination";
+import InterpretationContent from "../common/InterpretationContent";
 import "./ReportDocument.css";
 import "./ReportTypography.css";
 import ReportBarcode from "./ReportBarcode";
@@ -252,13 +257,31 @@ export default function ReportDocument({
   const layout = useLatestLayout
     ? resolveApprovedLayout(design, withoutLetterhead)
     : design?.modes?.[withoutLetterhead ? "without" : "with"];
-  const pages = paginateReport(
-    effectiveRows,
-    getDepartment,
-    design,
-    layout,
-    report.interpretation,
+  const basePages = useMemo(
+    () =>
+      paginateReport(
+        effectiveRows,
+        getDepartment,
+        design,
+        layout,
+        report.interpretation,
+      ),
+    // Keep base pagination identical for historical/non-rich reports.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [effectiveRows, design, layout, report.interpretation],
   );
+
+  const visibleRichItems = useMemo(
+    () =>
+      selectVisibleReportInterpretations(
+        report,
+        layout,
+        allRows,
+        effectiveRows,
+      ),
+    [report, layout, allRows, effectiveRows],
+  );
+
   const layoutStyle = layout && {
     "--report-top": layout.top + "mm",
     "--report-side": layout.side + "mm",
@@ -267,6 +290,203 @@ export default function ReportDocument({
     "--report-row-padding": layout.rowPadding + "mm",
     "--report-name-width": layout.nameWidth + "%",
   };
+
+  const richLayoutKey = useMemo(() => {
+    if (visibleRichItems.length === 0) return "";
+    return JSON.stringify({
+      reportId: report.id || report.backendId || report.number,
+      withoutLetterhead,
+      hideRowLines,
+      layout,
+      baseCount: basePages.length,
+      baseRows: basePages.map((p) =>
+        p.rows.map((r) => r.reportItemId || r.name),
+      ),
+      rich: visibleRichItems.map((i) => ({
+        id: i.id,
+        svc: i.bookedServiceId,
+        title: i.title,
+        html: i.contentHtml,
+      })),
+    });
+  }, [
+    visibleRichItems,
+    report.id,
+    report.backendId,
+    report.number,
+    withoutLetterhead,
+    hideRowLines,
+    layout,
+    basePages,
+  ]);
+
+  const rootRef = useRef(null);
+  const [richPaginationState, setRichPaginationState] = useState(null);
+  const paginationInputsRef = useRef({
+    basePages,
+    visibleRichItems,
+    layoutStyle,
+  });
+  paginationInputsRef.current = { basePages, visibleRichItems, layoutStyle };
+
+  useLayoutEffect(() => {
+    if (!richLayoutKey) {
+      setRichPaginationState((prev) => (prev === null ? prev : null));
+      return undefined;
+    }
+    let active = true;
+
+    const computePages = () => {
+      if (!active || !rootRef.current) return;
+      const {
+        basePages: currentBasePages,
+        visibleRichItems: currentRichItems,
+        layoutStyle: currentLayoutStyle,
+      } = paginationInputsRef.current;
+
+      const serviceLastPageMap = new Map();
+      currentBasePages.forEach((bp, pIdx) => {
+        for (const row of bp.rows || []) {
+          if (row.bookedServiceId) {
+            serviceLastPageMap.set(String(row.bookedServiceId), pIdx);
+          }
+        }
+      });
+
+      const itemsByPage = new Map();
+      currentRichItems.forEach((item) => {
+        const targetIdx = serviceLastPageMap.has(String(item.bookedServiceId))
+          ? serviceLastPageMap.get(String(item.bookedServiceId))
+          : currentBasePages.length - 1;
+        if (!itemsByPage.has(targetIdx)) itemsByPage.set(targetIdx, []);
+        itemsByPage.get(targetIdx).push(item);
+      });
+
+      const nextPages = [];
+      for (let pIdx = 0; pIdx < currentBasePages.length; pIdx += 1) {
+        const bp = currentBasePages[pIdx];
+        const attached = itemsByPage.get(pIdx);
+        if (!attached?.length) {
+          nextPages.push({ ...bp, basePageIndex: pIdx });
+          continue;
+        }
+
+        const sheetEl = rootRef.current.querySelector(
+          `.rk-report-paper[data-base-page-index="${pIdx}"]`,
+        );
+        if (!sheetEl) {
+          nextPages.push({
+            ...bp,
+            basePageIndex: pIdx,
+            richInterpretations: attached,
+          });
+          continue;
+        }
+
+        const sheetRect = sheetEl.getBoundingClientRect();
+        const scale =
+          sheetRect.width > 0 ? sheetEl.offsetWidth / sheetRect.width : 1;
+        const patientBox = sheetEl.querySelector(".rk-patient-box");
+        const titleEl = sheetEl.querySelector(".rk-report-title");
+        const sigEl = sheetEl.querySelector(".sangam-page-signatures");
+        const printableWidthPx = patientBox
+          ? patientBox.offsetWidth
+          : Math.max(480, sheetEl.offsetWidth - 90);
+
+        const safeFloorPx = sigEl
+          ? (sigEl.getBoundingClientRect().top - sheetRect.top) * scale - 16
+          : 820;
+
+        let usedBottomPx = titleEl
+          ? (titleEl.getBoundingClientRect().bottom - sheetRect.top) * scale
+          : patientBox
+            ? (patientBox.getBoundingClientRect().bottom - sheetRect.top) *
+              scale
+            : 290;
+
+        const legacyInterpEl = sheetEl.querySelector(
+          ".sangam-interpretation:not(.sangam-interpretation-rich)",
+        );
+        const tableEl = sheetEl.querySelector(".rk-supplied-table");
+        if (legacyInterpEl) {
+          usedBottomPx =
+            (legacyInterpEl.getBoundingClientRect().bottom - sheetRect.top) *
+            scale;
+        } else if (bp.rows.length > 0 && tableEl) {
+          usedBottomPx =
+            (tableEl.getBoundingClientRect().bottom - sheetRect.top) * scale;
+        }
+
+        const blankStartPx = titleEl
+          ? (titleEl.getBoundingClientRect().bottom - sheetRect.top) * scale
+          : patientBox
+            ? (patientBox.getBoundingClientRect().bottom - sheetRect.top) *
+              scale
+            : 290;
+
+        const firstPageBudgetPx = Math.max(0, safeFloorPx - usedBottomPx - 14);
+        const continuationPageBudgetPx = Math.max(
+          120,
+          safeFloorPx - blankStartPx - 16,
+        );
+
+        const paginatedChunks = paginateRichInterpretationsWithDOM({
+          items: attached,
+          printableWidthPx,
+          firstPageBudgetPx,
+          continuationPageBudgetPx,
+          layoutCssVars: currentLayoutStyle || {},
+        });
+
+        const firstChunkItems = paginatedChunks[0]?.items || [];
+        const overflowChunks = paginatedChunks
+          .slice(1)
+          .filter((c) => c.items.length > 0);
+        const hasOverflow = overflowChunks.length > 0;
+
+        nextPages.push({
+          ...bp,
+          basePageIndex: pIdx,
+          ...(firstChunkItems.length > 0
+            ? { richInterpretations: firstChunkItems }
+            : {}),
+          groupEnd: hasOverflow ? false : bp.groupEnd,
+        });
+
+        overflowChunks.forEach((chunk, oIdx) => {
+          const isLastOverflow = oIdx === overflowChunks.length - 1;
+          nextPages.push({
+            rows: [],
+            title: "INTERPRETATION",
+            richInterpretations: chunk.items,
+            groupEnd: isLastOverflow ? bp.groupEnd : false,
+          });
+        });
+      }
+
+      setRichPaginationState({ key: richLayoutKey, pages: nextPages });
+    };
+
+    computePages();
+    let cancelled = false;
+    if (document.fonts && document.fonts.status !== "loaded") {
+      document.fonts.ready.then(() => {
+        if (!cancelled) computePages();
+      });
+    }
+
+    return () => {
+      active = false;
+      cancelled = true;
+    };
+  }, [richLayoutKey]);
+
+  const richReady =
+    visibleRichItems.length === 0 || richPaginationState?.key === richLayoutKey;
+  const pages =
+    visibleRichItems.length > 0 && richPaginationState?.key === richLayoutKey
+      ? richPaginationState.pages
+      : basePages;
 
   const signatoryName = "Dr. Abha Mishra";
   const signatoryQualification = "MBBS, MD, PATH";
@@ -287,10 +507,14 @@ export default function ReportDocument({
   return (
     <div
       id="rkPrintArea"
+      ref={rootRef}
+      data-rich-ready={richReady ? "true" : "false"}
       style={layoutStyle}
       className={`report-stack sangam-document ${
         withoutLetterhead ? "without-letterhead" : ""
-      } ${pdfExport ? "pdf-export" : ""} ${hideRowLines ? "rk-hide-row-lines" : ""}`}
+      } ${pdfExport ? "pdf-export" : ""} ${hideRowLines ? "rk-hide-row-lines" : ""} ${
+        visibleRichItems.length > 0 ? "sangam-has-rich-interpretation" : ""
+      }`}
     >
       {pages.map((page, index) => {
         const classes = [
@@ -313,6 +537,13 @@ export default function ReportDocument({
             className={classes}
             style={pageStyle}
             data-rk-paginated="true"
+            data-base-page-index={
+              page.basePageIndex !== undefined
+                ? page.basePageIndex
+                : richReady && visibleRichItems.length > 0
+                  ? undefined
+                  : index
+            }
           >
             {!withoutLetterhead && <ReportLetterhead />}
             {layout?.showWatermark !== false && assets?.watermarkAssetUrl && (
@@ -350,7 +581,7 @@ export default function ReportDocument({
                 />
                 <PatientField
                   label="Referred By"
-                  value={patient.reference || "Self"}
+                  value={report.doctorSnapshot?.name || patient.reference || "Self"}
                 />
               </div>
               <div>
@@ -380,7 +611,8 @@ export default function ReportDocument({
                   : "Draft Laboratory Result"}
               </span> */}
             </div>
-            {(page.rows.length > 0 || !page.interpretation) && (
+            {(page.rows.length > 0 ||
+              (!page.interpretation && !page.richInterpretations?.length)) && (
               <table className="rk-supplied-table">
                 <thead>
                   <tr className="rk-department-row">
@@ -471,6 +703,19 @@ export default function ReportDocument({
               <section className="sangam-interpretation">
                 <strong>Interpretation</strong>
                 <p>{page.interpretation}</p>
+              </section>
+            ) : null}
+            {page.richInterpretations?.length > 0 ? (
+              <section className="sangam-interpretation sangam-interpretation-rich">
+                {page.richInterpretations.map((item) => (
+                  <InterpretationContent
+                    key={item.id + (item.title || "")}
+                    title={item.title}
+                    contentHtml={item.contentHtml}
+                    contentFormat={item.contentFormat}
+                    asReportBlock
+                  />
+                ))}
               </section>
             ) : null}
             <footer className="sangam-page-signatures">

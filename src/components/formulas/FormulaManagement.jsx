@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useTransition } from 'react';
+import FormulaLoader from './FormulaLoader';
 import {
   LuArchive,
   LuCalculator,
@@ -46,6 +47,7 @@ export default function FormulaManagement() {
   } : null);
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [pagePending, startPageTransition] = useTransition();
   const [refresh, setRefresh] = useState(0);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
@@ -209,10 +211,11 @@ export default function FormulaManagement() {
               <option value="name">Name</option><option value="key">Key</option><option value="recent">Recently updated</option>
             </select></label>
           </div>
-          {loading ? <p role="status">Loading formulas…</p> : filtered.length ? <div className="table-scroll">
-            <table className="app-table formula-table"><thead><tr><th>Formula</th><th>Category</th><th>Status</th><th>Mapped parameters</th><th>Action</th></tr></thead>
-              <tbody>{filtered.slice((activePage - 1) * pageSize, activePage * pageSize).map((row) =>
+          {loading ? <FormulaLoader centered label="Loading formulas" /> : filtered.length ? <div className="table-scroll" aria-busy={pagePending}>
+            <table className="app-table formula-table"><thead><tr><th scope="col">S.NO</th><th>Formula</th><th>Category</th><th>Status</th><th>Mapped parameters</th><th>Action</th></tr></thead>
+              <tbody>{filtered.slice((activePage - 1) * pageSize, activePage * pageSize).map((row, index) =>
                 <tr key={row._id} className={row._id === selectedId ? 'formula-row-selected' : undefined}>
+                  <td>{(activePage - 1) * pageSize + index + 1}</td>
                   <td><strong>{latest(row).definition.name}</strong><small>{row.key}</small></td>
                   <td>{latest(row).definition.category}</td>
                   <td><span className="formula-status" data-status={statusOf(row)}>{statusOf(row)}</span></td>
@@ -225,9 +228,10 @@ export default function FormulaManagement() {
           {filtered.length > 0 && !loading && <footer className="formula-pagination">
             <span>Showing {(activePage - 1) * pageSize + 1}–{Math.min(activePage * pageSize, filtered.length)} of {filtered.length} formulas</span>
             {pages > 1 && <div className="formula-actions">
-              <button className="secondary" type="button" disabled={activePage === 1} onClick={() => setPage(activePage - 1)}><LuChevronLeft aria-hidden="true" /> Previous</button>
+              <button className="secondary" type="button" disabled={pagePending || activePage === 1} onClick={() => startPageTransition(() => setPage(activePage - 1))}><LuChevronLeft aria-hidden="true" /> Previous</button>
               <span>Page {activePage} of {pages}</span>
-              <button className="secondary" type="button" disabled={activePage === pages} onClick={() => setPage(activePage + 1)}>Next <LuChevronRight aria-hidden="true" /></button>
+              <button className="secondary" type="button" disabled={pagePending || activePage === pages} onClick={() => startPageTransition(() => setPage(activePage + 1))}>Next <LuChevronRight aria-hidden="true" /></button>
+              {pagePending && <FormulaLoader label="Updating formula page" />}
             </div>}
           </footer>}
         </section>

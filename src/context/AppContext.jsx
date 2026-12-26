@@ -1,18 +1,23 @@
-import { awaitReportFonts } from '../utils/awaitReportFonts';
-import { confirmPartialReport, isFormulaInput } from '../components/common/confirmPartialReport';
+import { awaitReportFonts } from "../utils/awaitReportFonts";
+import {
+  confirmPartialReport,
+  isFormulaInput,
+} from "../components/common/confirmPartialReport";
 import React, {
   createContext,
   useContext,
   useState,
   useEffect,
   useRef,
-} from 'react';
-import { api } from '../api';
-import { resultObservation } from '../components/results/resultObservation';
-import { subscribeSession, restoreSession, recordSessionActivity } from '../session';
+} from "react";
+import { api } from "../api";
+import { resultObservation } from "../components/results/resultObservation";
 import {
-  DEFAULT_LAB_PROFILE,
-} from '../constants';
+  subscribeSession,
+  restoreSession,
+  recordSessionActivity,
+} from "../session";
+import { DEFAULT_LAB_PROFILE } from "../constants";
 import {
   normalise,
   normaliseDoctor,
@@ -24,19 +29,19 @@ import {
   isToday,
   makeId,
   printDocument,
-} from '../utils/helpers';
+} from "../utils/helpers";
 
 const resourcesByView = {
-  dashboard: ['patients', 'reports'],
-  patients: ['patients', 'reports', 'doctors'],
-  patientrecord: ['patients', 'reports'],
-  newreport: ['patients', 'reports', 'doctors', 'groups', 'tests'],
-  billing: ['patients', 'reports'],
-  results: ['patients', 'reports', 'groups'],
-  reports: ['patients', 'reports'],
-  preview: ['patients', 'reports', 'groups'],
-  invoice: ['patients', 'reports'],
-  doctors: ['doctors', 'reports'],
+  dashboard: ["patients", "reports"],
+  patients: ["patients", "reports", "doctors"],
+  patientrecord: ["patients", "reports"],
+  newreport: ["patients", "reports", "doctors", "groups", "tests"],
+  billing: ["patients", "reports"],
+  results: ["patients", "reports", "groups"],
+  reports: ["patients", "reports"],
+  preview: ["patients", "reports", "groups"],
+  invoice: ["patients", "reports"],
+  doctors: ["doctors", "reports"],
   business: [],
 };
 
@@ -58,10 +63,13 @@ const labDetails = (lab) => ({
   address: lab.address || DEFAULT_LAB_PROFILE.address,
   phones: lab.phones?.length ? lab.phones : DEFAULT_LAB_PROFILE.phones,
   email: lab.email || DEFAULT_LAB_PROFILE.email,
-  certificateNumber: lab.medicalCertificate || DEFAULT_LAB_PROFILE.certificateNumber,
-  registrationAuthority: lab.registrationDetails || DEFAULT_LAB_PROFILE.registrationAuthority,
+  certificateNumber:
+    lab.medicalCertificate || DEFAULT_LAB_PROFILE.certificateNumber,
+  registrationAuthority:
+    lab.registrationDetails || DEFAULT_LAB_PROFILE.registrationAuthority,
   signatory: lab.signatory || DEFAULT_LAB_PROFILE.signatory,
-  authorisedSignatory: lab.authorisedSignatory || DEFAULT_LAB_PROFILE.authorisedSignatory,
+  authorisedSignatory:
+    lab.authorisedSignatory || DEFAULT_LAB_PROFILE.authorisedSignatory,
   labCode: lab.code,
 });
 
@@ -71,23 +79,34 @@ export function AppProvider({ children }) {
   const getInitialView = () => {
     try {
       const pathname = window.location.pathname;
-      const settingsPath = pathname.replace(/\/$/, '');
-      if (['/system-setting', '/system-setting/abnormal-results', '/system-setting/printer'].includes(settingsPath)) {
+      const settingsPath = pathname.replace(/\/$/, "");
+      if (
+        [
+          "/system-setting",
+          "/system-setting/abnormal-results",
+          "/system-setting/printer",
+          "/system-setting/interpretations",
+        ].includes(settingsPath)
+      ) {
         return settingsPath.slice(1);
       }
-      if (pathname === '/formulas') return 'formulas';
-      if (pathname.startsWith('/test-catalogue') || pathname.startsWith('/tests')) return 'tests';
-      if (pathname.startsWith('/patients')) return 'patients';
-      if (pathname.startsWith('/billing')) return 'billing';
-      if (pathname.startsWith('/results')) return 'results';
-      if (pathname.startsWith('/reports')) return 'reports';
-      if (pathname.startsWith('/doctors')) return 'doctors';
-      if (pathname.startsWith('/business')) return 'business';
-      if (pathname.startsWith('/profile')) return 'profile';
-      if (pathname.startsWith('/setting')) return 'setting';
-      if (pathname.startsWith('/newreport')) return 'newreport';
+      if (pathname === "/formulas") return "formulas";
+      if (
+        pathname.startsWith("/test-catalogue") ||
+        pathname.startsWith("/tests")
+      )
+        return "tests";
+      if (pathname.startsWith("/patients")) return "patients";
+      if (pathname.startsWith("/billing")) return "billing";
+      if (pathname.startsWith("/results")) return "results";
+      if (pathname.startsWith("/reports")) return "reports";
+      if (pathname.startsWith("/doctors")) return "doctors";
+      if (pathname.startsWith("/business")) return "business";
+      if (pathname.startsWith("/profile")) return "profile";
+      if (pathname.startsWith("/setting")) return "setting";
+      if (pathname.startsWith("/newreport")) return "newreport";
     } catch {}
-    return 'dashboard';
+    return "dashboard";
   };
 
   const [data, setData] = useState(() => normalise());
@@ -95,33 +114,33 @@ export function AppProvider({ children }) {
   const [selectedId, setSelectedId] = useState(null);
   const [invoiceId, setInvoiceId] = useState(null);
   const [patientRecordId, setPatientRecordId] = useState(null);
-  const [newReportPatientId, setNewReportPatientId] = useState('');
-  const [newReportDoctorId, setNewReportDoctorId] = useState('');
+  const [newReportPatientId, setNewReportPatientId] = useState("");
+  const [newReportDoctorId, setNewReportDoctorId] = useState("");
   const [bookingFee, setBookingFee] = useState(0);
   const [bookingPickerKey, setBookingPickerKey] = useState(0);
-  const [registrationGender, setRegistrationGender] = useState('');
+  const [registrationGender, setRegistrationGender] = useState("");
   const [reportPrintMode, setReportPrintMode] = useState(null);
-  const [reportPrintOption, setReportPrintOption] = useState('with');
+  const [reportPrintOption, setReportPrintOption] = useState("with");
   const [reportPdfMode, setReportPdfMode] = useState(null);
   const [isGeneratingReportPdf, setIsGeneratingReportPdf] = useState(false);
-  const [patientSearch, setPatientSearch] = useState('');
+  const [patientSearch, setPatientSearch] = useState("");
   const registrationRef = useRef(null);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [authMode, setAuthMode] = useState('login'); // 'login' | 'forgot' | 'reset'
-  const [forgotIdentifier, setForgotIdentifier] = useState('');
-  const [maskedEmail, setMaskedEmail] = useState('');
-  const [resetOtp, setResetOtp] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [authMode, setAuthMode] = useState("login"); // 'login' | 'forgot' | 'reset'
+  const [forgotIdentifier, setForgotIdentifier] = useState("");
+  const [maskedEmail, setMaskedEmail] = useState("");
+  const [resetOtp, setResetOtp] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
-  const [authNotice, setAuthNotice] = useState('');
-  const [authNoticeType, setAuthNoticeType] = useState('error');
-  const [loginError, setLoginError] = useState('');
+  const [authNotice, setAuthNotice] = useState("");
+  const [authNoticeType, setAuthNoticeType] = useState("error");
+  const [loginError, setLoginError] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
-      return localStorage.getItem('sangam-sidebar-collapsed') === 'true';
+      return localStorage.getItem("sangam-sidebar-collapsed") === "true";
     } catch {
       return false;
     }
@@ -131,14 +150,14 @@ export function AppProvider({ children }) {
     setSidebarCollapsed((prev) => {
       const next = !prev;
       try {
-        localStorage.setItem('sangam-sidebar-collapsed', String(next));
+        localStorage.setItem("sangam-sidebar-collapsed", String(next));
       } catch {}
       return next;
     });
   };
 
   const [loggedIn, setLoggedIn] = useState(false);
-  const [sessionState, setSessionState] = useState({ status: 'restoring' });
+  const [sessionState, setSessionState] = useState({ status: "restoring" });
   const [workspaceKey, setWorkspaceKey] = useState(0);
   const hasWorkspace = useRef(false);
   const [currentUser, setCurrentUser] = useState(null);
@@ -153,51 +172,54 @@ export function AppProvider({ children }) {
   useEffect(() => {
     const handlePopState = () => {
       const pathname = window.location.pathname;
-      if (pathname === '/formulas' || pathname.startsWith('/system-setting')) {
+      if (pathname === "/formulas" || pathname.startsWith("/system-setting")) {
         setView(getInitialView());
-      } else if (pathname.startsWith('/test-catalogue') || pathname.startsWith('/tests')) {
-        setView('tests');
-      } else if (pathname.startsWith('/patients')) {
-        setView('patients');
-      } else if (pathname.startsWith('/billing')) {
-        setView('billing');
-      } else if (pathname.startsWith('/results')) {
-        setView('results');
-      } else if (pathname.startsWith('/reports')) {
-        setView('reports');
-      } else if (pathname.startsWith('/doctors')) {
-        setView('doctors');
-      } else if (pathname.startsWith('/business')) {
-        setView('business');
-      } else if (pathname.startsWith('/profile')) {
-        setView('profile');
-      } else if (pathname.startsWith('/setting')) {
-        setView('setting');
-      } else if (pathname.startsWith('/newreport')) {
-        setView('newreport');
-      } else if (pathname === '/' || pathname === '/dashboard') {
-        setView('dashboard');
+      } else if (
+        pathname.startsWith("/test-catalogue") ||
+        pathname.startsWith("/tests")
+      ) {
+        setView("tests");
+      } else if (pathname.startsWith("/patients")) {
+        setView("patients");
+      } else if (pathname.startsWith("/billing")) {
+        setView("billing");
+      } else if (pathname.startsWith("/results")) {
+        setView("results");
+      } else if (pathname.startsWith("/reports")) {
+        setView("reports");
+      } else if (pathname.startsWith("/doctors")) {
+        setView("doctors");
+      } else if (pathname.startsWith("/business")) {
+        setView("business");
+      } else if (pathname.startsWith("/profile")) {
+        setView("profile");
+      } else if (pathname.startsWith("/setting")) {
+        setView("setting");
+      } else if (pathname.startsWith("/newreport")) {
+        setView("newreport");
+      } else if (pathname === "/" || pathname === "/dashboard") {
+        setView("dashboard");
       }
     };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
   useEffect(() => {
     if (newReportPatientId) {
       const patient = data.patients.find((p) => p.id === newReportPatientId);
       if (patient) {
-        setNewReportDoctorId(patient.doctorId || '');
+        setNewReportDoctorId(patient.doctorId || "");
       }
     } else {
-      setNewReportDoctorId('');
+      setNewReportDoctorId("");
     }
   }, [newReportPatientId, data.patients]);
 
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => {
-      setNotice('');
+      setNotice("");
     }, 6000);
     return () => clearTimeout(timer);
   }, [notice]);
@@ -205,40 +227,46 @@ export function AppProvider({ children }) {
   const activeGeneration = sessionGeneration.current;
   const save = (next) => {
     if (activeGeneration !== sessionGeneration.current) return;
-    setData((current) => normalise(typeof next === 'function' ? next(current) : next));
+    setData((current) =>
+      normalise(typeof next === "function" ? next(current) : next),
+    );
   };
 
   const applyResource = (key, value) => {
-    if (key === 'user') {
+    if (key === "user") {
       setCurrentUser(value);
       if (value.laboratory) setLabProfile(labDetails(value.laboratory));
       return;
     }
 
-    const fetchedPatients = key === 'patients' ? value : null;
-    const fetchedReports = key === 'reports' ? value : null;
-    const fetchedDoctors = key === 'doctors' ? value : null;
-    const fetchedGroups = key === 'groups' ? value : null;
-    const fetchedTests = key === 'tests' ? value : null;
+    const fetchedPatients = key === "patients" ? value : null;
+    const fetchedReports = key === "reports" ? value : null;
+    const fetchedDoctors = key === "doctors" ? value : null;
+    const fetchedGroups = key === "groups" ? value : null;
+    const fetchedTests = key === "tests" ? value : null;
 
     if (fetchedGroups) {
       const processedGroups = fetchedGroups.map((g, idx) => ({
-        id: g.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        id: g.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
         backendId: g._id,
         name: g.name,
         order: g.order !== undefined ? g.order : idx + 1,
         description: g.description,
         category: g.category,
         catalogTests: Array.isArray(g.tests) ? g.tests : [],
-        recordType: g.recordType || 'catalog_category',
+        recordType: g.recordType || "catalog_category",
         tests:
           Array.isArray(g.tests) && g.tests.length
             ? g.tests
             : g.testNames && g.testNames.length
-            ? g.testNames
-            : Array.isArray(g.testIds)
-            ? g.testIds.map((t) => (typeof t === 'object' && t ? t.name : t))
-            : (g.tests || []).map((t) => (typeof t === 'object' && t ? t.name : t)),
+              ? g.testNames
+              : Array.isArray(g.testIds)
+                ? g.testIds.map((t) =>
+                    typeof t === "object" && t ? t.name : t,
+                  )
+                : (g.tests || []).map((t) =>
+                    typeof t === "object" && t ? t.name : t,
+                  ),
         testObjects: Array.isArray(g.testIds) ? g.testIds : [],
         panels: Array.isArray(g.panels) ? g.panels : [],
         rawGroup: g,
@@ -256,30 +284,30 @@ export function AppProvider({ children }) {
         next.patients = fetchedPatients.map((p) => ({
           id: p.patientNumber || p._id,
           backendId: p._id,
-          title: p.title || '',
+          title: p.title || "",
           name: p.name,
           age: p.age,
-          ageUnit: p.ageUnit || 'Years',
+          ageUnit: p.ageUnit || "Years",
           gender: p.gender,
-          mobile: p.mobile || '',
-          email: p.email || '',
-          aadhaar: p.aadhaar || '',
-          patientHistory: p.patientHistory || '',
+          mobile: p.mobile || "",
+          email: p.email || "",
+          aadhaar: p.aadhaar || "",
+          patientHistory: p.patientHistory || "",
           onlineReportRequested: Boolean(p.onlineReportRequested),
-          doctorId: p.doctorId?._id || p.doctorId || '',
-          reference: p.doctorNameSnapshot || p.doctorId?.name || 'Self',
-          address: p.address || '',
-          sampleType: p.sampleType || 'Blood',
+          doctorId: p.doctorId?._id || p.doctorId || "",
+          reference: p.doctorNameSnapshot || p.doctorId?.name || "Self",
+          address: p.address || "",
+          sampleType: p.sampleType || "Blood",
           registeredOn:
             p.registeredOn ||
             (p.createdAt
-              ? new Intl.DateTimeFormat('en-IN', {
-                  day: '2-digit',
-                  month: '2-digit',
-                  year: 'numeric',
+              ? new Intl.DateTimeFormat("en-IN", {
+                  day: "2-digit",
+                  month: "2-digit",
+                  year: "numeric",
                 }).format(new Date(p.createdAt))
               : date()),
-          collectedOn: p.collectedOn || '',
+          collectedOn: p.collectedOn || "",
           createdAt: p.createdAt,
         }));
       }
@@ -290,22 +318,22 @@ export function AppProvider({ children }) {
             (lr) =>
               lr.id === r._id ||
               lr.backendId === r._id ||
-              lr.number === r.reportNumber
+              lr.number === r.reportNumber,
           );
           const reportFee = Number(
-            r.fee !== undefined ? r.fee : existingLocal?.fee || 0
+            r.fee !== undefined ? r.fee : existingLocal?.fee || 0,
           );
           const reportDiscount = Number(
             r.discount !== undefined
               ? r.discount
-              : existingLocal?.discount || 0
+              : existingLocal?.discount || 0,
           );
           const reportPaid = Number(
-            r.paid !== undefined ? r.paid : existingLocal?.paid || 0
+            r.paid !== undefined ? r.paid : existingLocal?.paid || 0,
           );
           const reportDue = Math.max(
             0,
-            reportFee - reportDiscount - reportPaid
+            reportFee - reportDiscount - reportPaid,
           );
           return {
             id: r._id,
@@ -320,37 +348,41 @@ export function AppProvider({ children }) {
             sampleType: r.sampleType,
             collectedOn: r.collectedOn,
             reportDesignSnapshot: r.reportDesignSnapshot,
-            interpretation: r.interpretation ?? '',
+            interpretation: r.interpretation ?? "",
+            ...(r.interpretations !== undefined
+              ? { interpretations: r.interpretations }
+              : {}),
             patientSnapshot: r.patientSnapshot,
-            createdOn: new Intl.DateTimeFormat('en-IN', {
-              day: '2-digit',
-              month: '2-digit',
-              year: 'numeric',
+            doctorSnapshot: r.doctorSnapshot,
+            createdOn: new Intl.DateTimeFormat("en-IN", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
             }).format(new Date(r.createdAt)),
             registeredOn:
               r.registeredOn ||
               (r.createdAt
-                ? new Intl.DateTimeFormat('en-IN', {
-                    day: '2-digit',
-                    month: '2-digit',
-                    year: 'numeric',
+                ? new Intl.DateTimeFormat("en-IN", {
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
                   }).format(new Date(r.createdAt))
                 : date()),
             createdAt: r.createdAt,
-            reportedOn: r.reportedOn || existingLocal?.reportedOn || '',
+            reportedOn: r.reportedOn || existingLocal?.reportedOn || "",
             finalisedAt: r.finalisedAt,
             fee: reportFee,
             discount: reportDiscount,
             paid: reportPaid,
             paymentMethod:
-              r.paymentMethod || existingLocal?.paymentMethod || 'Cash',
-            paidOn: r.paidOn || existingLocal?.paidOn || '',
+              r.paymentMethod || existingLocal?.paymentMethod || "Cash",
+            paidOn: r.paidOn || existingLocal?.paidOn || "",
             isCollected: Boolean(
               r.isCollected ||
-                existingLocal?.isCollected ||
-                (reportPaid > 0 && reportDue === 0)
+              existingLocal?.isCollected ||
+              (reportPaid > 0 && reportDue === 0),
             ),
-            doctorId: r.doctorId || '',
+            doctorId: r.doctorId || "",
             doctorPercentage: r.doctorSnapshot?.referralPercentage || 0,
             testGroups: r.testGroupNames || [],
             bookedServices: r.bookedServices || [],
@@ -374,18 +406,22 @@ export function AppProvider({ children }) {
               selectedOptions: item.selectedOptions,
               unit: item.unitSnapshot,
               range: item.rangeSnapshot,
-              resultFlag: item.referenceRangeReview != null ? (item.resultFlag ?? '') : undefined,
+              resultFlag:
+                item.referenceRangeReview != null
+                  ? (item.resultFlag ?? "")
+                  : undefined,
               referenceBounds: item.referenceBounds,
               referenceRangeReview: item.referenceRangeReview,
               abnormalSettings: item.abnormalSettingsSnapshot,
-              value: item.value ?? '',
-              remark: item.remark || '',
+              value: item.value ?? "",
+              remark: item.remark || "",
               rate: item.rateSnapshot,
               alertable: item.alertableSnapshot,
               reportItemId: item._id,
               testId: item.testId,
-              category: item.categorySnapshot || '',
-              displayOrder: item.displayOrder !== undefined ? item.displayOrder : 0,
+              category: item.categorySnapshot || "",
+              displayOrder:
+                item.displayOrder !== undefined ? item.displayOrder : 0,
             })),
           };
         });
@@ -398,29 +434,34 @@ export function AppProvider({ children }) {
             backendId: d._id,
             doctorCode: d.doctorCode,
             name: d.name,
-            specialty: d.specialty || '',
-            mobile: d.mobile || '',
-            address: d.address || '',
+            specialty: d.specialty || "",
+            mobile: d.mobile || "",
+            address: d.address || "",
             referralPercentage: d.referralPercentage || 0,
-          }))
+          })),
         );
       }
 
       if (fetchedTests) {
-        next.tests = mergeCatalogue(fetchedTests.map((t) => ({
-          id: t._id,
-          backendId: t._id,
-          code: t.code || t.testCode || '',
-          name: t.name || t.investigation,
-          investigation: t.investigation || t.name,
-          category: t.category || 'General',
-          unit: t.unit || '',
-          range: t.referenceRange || t.range || '',
-          rate: t.rate !== undefined ? Number(t.rate) : Number(t.pricing?.mrp || t.pricing?.net || 0),
-          alertable: t.alertable !== false,
-          method: t.method || '',
-          sampleInstructions: t.sampleInstructions || '',
-        })));
+        next.tests = mergeCatalogue(
+          fetchedTests.map((t) => ({
+            id: t._id,
+            backendId: t._id,
+            code: t.code || t.testCode || "",
+            name: t.name || t.investigation,
+            investigation: t.investigation || t.name,
+            category: t.category || "General",
+            unit: t.unit || "",
+            range: t.referenceRange || t.range || "",
+            rate:
+              t.rate !== undefined
+                ? Number(t.rate)
+                : Number(t.pricing?.mrp || t.pricing?.net || 0),
+            alertable: t.alertable !== false,
+            method: t.method || "",
+            sampleInstructions: t.sampleInstructions || "",
+          })),
+        );
       }
 
       return next;
@@ -440,21 +481,21 @@ export function AppProvider({ children }) {
     setSelectedId(null);
     setInvoiceId(null);
     setPatientRecordId(null);
-    setNewReportPatientId('');
-    setNewReportDoctorId('');
+    setNewReportPatientId("");
+    setNewReportDoctorId("");
     setBookingFee(0);
-    setPatientSearch('');
-    setRegistrationGender('');
+    setPatientSearch("");
+    setRegistrationGender("");
     setReportPrintMode(null);
     setReportPdfMode(null);
-    setForgotIdentifier('');
-    setMaskedEmail('');
-    setResetOtp('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setAuthMode('login');
-    setAuthNotice('');
-    setNotice('');
+    setForgotIdentifier("");
+    setMaskedEmail("");
+    setResetOtp("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setAuthMode("login");
+    setAuthNotice("");
+    setNotice("");
     setWorkspaceKey((key) => key + 1);
     setLoggedIn(false);
     setView(getInitialView());
@@ -463,34 +504,48 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     try {
-      sessionStorage.removeItem('sangam-token');
-      sessionStorage.removeItem('sangam-session');
-    } catch { /* Older browser storage may be unavailable. */ }
+      sessionStorage.removeItem("sangam-token");
+      sessionStorage.removeItem("sangam-session");
+    } catch {
+      /* Older browser storage may be unavailable. */
+    }
     const unsubscribe = subscribeSession((next) => {
       setSessionState(next);
-      if (next.status === 'active') {
+      if (next.status === "active") {
         hasWorkspace.current = true;
         setCurrentUser(next.user);
-        if (next.user.laboratory) setLabProfile(labDetails(next.user.laboratory));
+        if (next.user.laboratory)
+          setLabProfile(labDetails(next.user.laboratory));
         setLoggedIn(true);
-      } else if (next.status === 'signed-out' && hasWorkspace.current) {
+      } else if (next.status === "signed-out" && hasWorkspace.current) {
         clearSessionData();
       }
     });
     restoreSession().catch(() => {});
-    const events = ['pointerdown', 'keydown', 'touchstart', 'wheel'];
-    events.forEach((event) => window.addEventListener(event, recordSessionActivity, { passive: true }));
+    const events = ["pointerdown", "keydown", "touchstart", "wheel"];
+    events.forEach((event) =>
+      window.addEventListener(event, recordSessionActivity, { passive: true }),
+    );
     return () => {
       unsubscribe();
-      events.forEach((event) => window.removeEventListener(event, recordSessionActivity));
+      events.forEach((event) =>
+        window.removeEventListener(event, recordSessionActivity),
+      );
     };
   }, []);
 
   const stopRejectedWrite = (error) => {
-    if (error.code === 'SESSION_CANCELLED') return true;
-    if (error.status === 401 || error.status === 403 ||
-        ['WRITE_OUTCOME_UNKNOWN', 'DUPLICATE_REQUEST'].includes(error.code)) {
-      setNotice({ type: 'warning', title: 'Change not confirmed', message: error.message });
+    if (error.code === "SESSION_CANCELLED") return true;
+    if (
+      error.status === 401 ||
+      error.status === 403 ||
+      ["WRITE_OUTCOME_UNKNOWN", "DUPLICATE_REQUEST"].includes(error.code)
+    ) {
+      setNotice({
+        type: "warning",
+        title: "Change not confirmed",
+        message: error.message,
+      });
       return true;
     }
     return false;
@@ -500,24 +555,29 @@ export function AppProvider({ children }) {
     const pending = resourceRequests.current.get(key);
     if (pending) return pending;
     const loadedAt = resourceLoadedAt.current.get(key);
-    if (!refresh && loadedAt !== undefined && Date.now() - loadedAt < DATA_FRESHNESS_MS) return;
+    if (
+      !refresh &&
+      loadedAt !== undefined &&
+      Date.now() - loadedAt < DATA_FRESHNESS_MS
+    )
+      return;
 
     const generation = sessionGeneration.current;
-    setResourceStatus((status) => ({ ...status, [key]: 'loading' }));
+    setResourceStatus((status) => ({ ...status, [key]: "loading" }));
     const request = fetchResource[key]()
       .then((value) => {
         if (generation !== sessionGeneration.current) return;
-        if (key === 'user' ? !value : !Array.isArray(value)) {
-          throw new Error('Unexpected response from the server.');
+        if (key === "user" ? !value : !Array.isArray(value)) {
+          throw new Error("Unexpected response from the server.");
         }
         applyResource(key, value);
         resourceLoadedAt.current.set(key, Date.now());
-        setResourceStatus((status) => ({ ...status, [key]: 'ready' }));
+        setResourceStatus((status) => ({ ...status, [key]: "ready" }));
       })
       .catch((error) => {
         if (generation !== sessionGeneration.current) return;
-        console.warn('Could not load ' + key, error);
-        setResourceStatus((status) => ({ ...status, [key]: 'error' }));
+        console.warn("Could not load " + key, error);
+        setResourceStatus((status) => ({ ...status, [key]: "error" }));
       })
       .finally(() => {
         if (resourceRequests.current.get(key) === request) {
@@ -529,44 +589,52 @@ export function AppProvider({ children }) {
   };
 
   const viewResources = resourcesByView[view] || [];
-  const requiredResources = currentUser ? viewResources : ['user', ...viewResources];
-  const loadViewData = () => requiredResources.forEach((key) => {
-    // Refresh balances on billing entry, even when another view cached reports.
-    loadResource(key, view === 'billing' && key === 'reports');
-  });
+  const requiredResources = currentUser
+    ? viewResources
+    : ["user", ...viewResources];
+  const loadViewData = () =>
+    requiredResources.forEach((key) => {
+      // Refresh balances on billing entry, even when another view cached reports.
+      loadResource(key, view === "billing" && key === "reports");
+    });
 
   useEffect(() => {
     if (!loggedIn) return;
     loadViewData();
   }, [view, loggedIn, workspaceKey]);
 
-  const viewDataError = requiredResources.some((key) => resourceStatus[key] === 'error');
-  const viewDataLoading = requiredResources.some((key) => !resourceStatus[key] || resourceStatus[key] === 'loading');
+  const viewDataError = requiredResources.some(
+    (key) => resourceStatus[key] === "error",
+  );
+  const viewDataLoading = requiredResources.some(
+    (key) => !resourceStatus[key] || resourceStatus[key] === "loading",
+  );
 
   // Computed state
   const selected = data.reports.find((report) => report.id === selectedId);
   const selectedPatient =
     selected &&
-    (data.patients.find((patient) => patient.id === selected.patientId) || selected.patientSnapshot);
+    (data.patients.find((patient) => patient.id === selected.patientId) ||
+      selected.patientSnapshot);
   const invoiceReport = data.reports.find((report) => report.id === invoiceId);
   const invoicePatient =
     invoiceReport &&
     data.patients.find((patient) => patient.id === invoiceReport.patientId);
   const recordPatient = data.patients.find(
-    (patient) => patient.id === patientRecordId
+    (patient) => patient.id === patientRecordId,
   );
   const finalReports = data.reports.filter(
-    (report) => report.status === 'Final'
+    (report) => report.status === "Final",
   );
   const totalPatients = data.patients.length;
   const todayPatients = data.patients.filter((p) =>
-    isToday(p.registeredOn || p.createdOn || p.createdAt)
+    isToday(p.registeredOn || p.createdOn || p.createdAt),
   ).length;
   const todayBookings = data.reports.filter((r) =>
-    isToday(r.registeredOn || r.createdOn || r.createdAt)
+    isToday(r.registeredOn || r.createdOn || r.createdAt),
   ).length;
   const pendingReports = data.reports.filter(
-    (report) => report.status === 'Draft' || report.status === 'Pending'
+    (report) => report.status === "Draft" || report.status === "Pending",
   ).length;
   const todayRevenue = data.reports.reduce((total, r) => {
     const paid = Number(r.paid || 0);
@@ -578,8 +646,8 @@ export function AppProvider({ children }) {
   }, 0);
   const todayRelease = data.reports.filter(
     (r) =>
-      (r.status === 'Final' || r.status === 'Completed') &&
-      isToday(r.createdOn || r.createdAt || r.registeredOn)
+      (r.status === "Final" || r.status === "Completed") &&
+      isToday(r.createdOn || r.createdAt || r.registeredOn),
   ).length;
   const latestReport =
     data.reports && data.reports.length > 0 ? data.reports[0] : null;
@@ -589,16 +657,34 @@ export function AppProvider({ children }) {
   const catalogue = data.tests;
 
   const chosenInvestigations = (form) => {
-    const individuallySelected = form.getAll('tests').map((t) => String(t).trim()).filter(Boolean);
-    const bookableTestIds = form.getAll('bookableTestIds').map((id) => String(id).trim()).filter(Boolean);
-    const selectedGroupIds = form.getAll('testGroups').map((g) => String(g).trim()).filter(Boolean);
+    const individuallySelected = form
+      .getAll("tests")
+      .map((t) => String(t).trim())
+      .filter(Boolean);
+    const bookableTestIds = form
+      .getAll("bookableTestIds")
+      .map((id) => String(id).trim())
+      .filter(Boolean);
+    const selectedGroupIds = form
+      .getAll("testGroups")
+      .map((g) => String(g).trim())
+      .filter(Boolean);
 
     // ONLY expand genuine orderable panels (recordType === 'panel'), NEVER department categories!
     const panelTests = testGroups
-      .filter((group) => group.recordType === 'panel' && (selectedGroupIds.includes(group.id) || selectedGroupIds.includes(group.name)))
-      .flatMap((group) => (group.tests || []).map((t) => (typeof t === 'string' ? t : t.name)));
+      .filter(
+        (group) =>
+          group.recordType === "panel" &&
+          (selectedGroupIds.includes(group.id) ||
+            selectedGroupIds.includes(group.name)),
+      )
+      .flatMap((group) =>
+        (group.tests || []).map((t) => (typeof t === "string" ? t : t.name)),
+      );
 
-    const allNames = Array.from(new Set([...individuallySelected, ...panelTests]));
+    const allNames = Array.from(
+      new Set([...individuallySelected, ...panelTests]),
+    );
     const resolvedTests = [];
     const seen = new Set();
 
@@ -607,25 +693,34 @@ export function AppProvider({ children }) {
       for (const group of testGroups) {
         const tests = Array.isArray(group.tests) ? group.tests : [];
         const match = tests.find((t) => t && String(t.id || t._id) === testId);
-        if (match && typeof match === 'object') {
+        if (match && typeof match === "object") {
           const key = (match.name || testId).toLowerCase();
           if (!seen.has(key)) {
             seen.add(key);
-            let rate = match.name && match.name.toLowerCase() === 'hemoglobin' ? 500 : (Number(match.rate) || 0);
-            if (!rate && match.parameters?.[0]?.rate) rate = Number(match.parameters[0].rate);
+            let rate =
+              match.name && match.name.toLowerCase() === "hemoglobin"
+                ? 500
+                : Number(match.rate) || 0;
+            if (!rate && match.parameters?.[0]?.rate)
+              rate = Number(match.parameters[0].rate);
             if (!rate && match.pricing?.mrp) rate = Number(match.pricing.mrp);
 
             resolvedTests.push({
               id: String(match.id || match._id),
               name: match.name,
-              code: match.code || '',
+              code: match.code || "",
               category: group.name,
               categoryId: group.backendId || group._id,
-              unit: match.unit || match.parameters?.[0]?.unit || '',
-              range: match.referenceRange || match.parameters?.[0]?.referenceRange || '',
+              unit: match.unit || match.parameters?.[0]?.unit || "",
+              range:
+                match.referenceRange ||
+                match.parameters?.[0]?.referenceRange ||
+                "",
               rate,
-              testType: match.testType || 'single_parameter',
-              parameters: Array.isArray(match.parameters) ? match.parameters : [],
+              testType: match.testType || "single_parameter",
+              parameters: Array.isArray(match.parameters)
+                ? match.parameters
+                : [],
             });
           }
         }
@@ -634,7 +729,9 @@ export function AppProvider({ children }) {
 
     // 2. Resolve remaining names
     for (const name of allNames) {
-      const cleanLower = String(name || '').trim().toLowerCase();
+      const cleanLower = String(name || "")
+        .trim()
+        .toLowerCase();
       if (seen.has(cleanLower)) continue;
       seen.add(cleanLower);
 
@@ -642,39 +739,60 @@ export function AppProvider({ children }) {
       for (const group of testGroups) {
         if (Array.isArray(group.tests)) {
           const matchedTest = group.tests.find((t) => {
-            const tName = typeof t === 'string' ? t : t?.name || t?.investigation;
-            return String(tName || '').trim().toLowerCase() === cleanLower;
+            const tName =
+              typeof t === "string" ? t : t?.name || t?.investigation;
+            return (
+              String(tName || "")
+                .trim()
+                .toLowerCase() === cleanLower
+            );
           });
-          if (matchedTest && typeof matchedTest === 'object') {
-            let rate = matchedTest.name && matchedTest.name.toLowerCase() === 'hemoglobin' ? 500 : (Number(matchedTest.rate) || 0);
-            let unit = matchedTest.unit || '';
-            let range = matchedTest.referenceRange || '';
+          if (matchedTest && typeof matchedTest === "object") {
+            let rate =
+              matchedTest.name &&
+              matchedTest.name.toLowerCase() === "hemoglobin"
+                ? 500
+                : Number(matchedTest.rate) || 0;
+            let unit = matchedTest.unit || "";
+            let range = matchedTest.referenceRange || "";
 
-            if (Array.isArray(matchedTest.parameters) && matchedTest.parameters.length > 0) {
+            if (
+              Array.isArray(matchedTest.parameters) &&
+              matchedTest.parameters.length > 0
+            ) {
               const pWithRate = matchedTest.parameters.find(
-                (p) => p && p.rate !== undefined && p.rate !== null && Number(p.rate) > 0
+                (p) =>
+                  p &&
+                  p.rate !== undefined &&
+                  p.rate !== null &&
+                  Number(p.rate) > 0,
               );
               if (pWithRate) rate = Number(pWithRate.rate);
               else if (matchedTest.parameters[0]?.rate !== undefined)
                 rate = Number(matchedTest.parameters[0].rate);
 
-              if (!unit && matchedTest.parameters[0]?.unit) unit = matchedTest.parameters[0].unit;
-              if (!range && matchedTest.parameters[0]?.referenceRange) range = matchedTest.parameters[0].referenceRange;
+              if (!unit && matchedTest.parameters[0]?.unit)
+                unit = matchedTest.parameters[0].unit;
+              if (!range && matchedTest.parameters[0]?.referenceRange)
+                range = matchedTest.parameters[0].referenceRange;
             }
             if (!rate && matchedTest.rate) rate = Number(matchedTest.rate);
-            if (!rate && matchedTest.pricing?.mrp) rate = Number(matchedTest.pricing.mrp);
+            if (!rate && matchedTest.pricing?.mrp)
+              rate = Number(matchedTest.pricing.mrp);
 
             resolvedTests.push({
               id: String(matchedTest._id || matchedTest.id || name),
               name: matchedTest.name || name,
-              code: matchedTest.code || '',
+              code: matchedTest.code || "",
               category: group.name,
               categoryId: group.backendId || group._id,
               unit,
               range,
               rate,
-              testType: matchedTest.testType || 'single_parameter',
-              parameters: Array.isArray(matchedTest.parameters) ? matchedTest.parameters : [],
+              testType: matchedTest.testType || "single_parameter",
+              parameters: Array.isArray(matchedTest.parameters)
+                ? matchedTest.parameters
+                : [],
             });
             found = true;
             break;
@@ -683,33 +801,46 @@ export function AppProvider({ children }) {
       }
 
       if (!found) {
-        const match = catalogue.find(
-          (t) => (t.name || t.investigation || '').trim().toLowerCase() === cleanLower
-        ) || testGroups.flatMap((group) => group.testObjects)
-          .find((test) => test?.name?.trim().toLowerCase() === cleanLower);
+        const match =
+          catalogue.find(
+            (t) =>
+              (t.name || t.investigation || "").trim().toLowerCase() ===
+              cleanLower,
+          ) ||
+          testGroups
+            .flatMap((group) => group.testObjects)
+            .find((test) => test?.name?.trim().toLowerCase() === cleanLower);
         if (match) {
           resolvedTests.push({
             id: String(match.id || match._id || name),
             name: match.name || name,
-            category: match.category || 'General',
-            unit: match.unit || '',
-            range: match.range || match.referenceRange || '',
-            rate: match.name && match.name.toLowerCase() === 'hemoglobin' ? 500 : Number(match.rate || 0),
+            category: match.category || "General",
+            unit: match.unit || "",
+            range: match.range || match.referenceRange || "",
+            rate:
+              match.name && match.name.toLowerCase() === "hemoglobin"
+                ? 500
+                : Number(match.rate || 0),
           });
         } else {
           resolvedTests.push({
             id: name,
             name,
-            rate: cleanLower === 'hemoglobin' ? 500 : 0,
-            unit: '',
-            range: '',
+            rate: cleanLower === "hemoglobin" ? 500 : 0,
+            unit: "",
+            range: "",
           });
         }
       }
     }
 
     const genuinePanelIds = testGroups
-      .filter((g) => g.recordType === 'panel' && (selectedGroupIds.includes(g.id) || selectedGroupIds.includes(g.name)))
+      .filter(
+        (g) =>
+          g.recordType === "panel" &&
+          (selectedGroupIds.includes(g.id) ||
+            selectedGroupIds.includes(g.name)),
+      )
       .map((g) => g.name);
 
     return {
@@ -725,27 +856,31 @@ export function AppProvider({ children }) {
   const makeResultRows = (tests) =>
     tests.flatMap((test) => {
       const parameters = Array.isArray(test.parameters) ? test.parameters : [];
-      if (!parameters.length) return [{ ...test, value: '' }];
-      const profileLabel = test.code ? `${test.code} - ${test.name}` : test.name;
+      if (!parameters.length) return [{ ...test, value: "" }];
+      const profileLabel = test.code
+        ? `${test.code} - ${test.name}`
+        : test.name;
       return parameters.flatMap((parameter, index) => {
         const children = parameter.children || [];
-        return (children.length ? children : [parameter]).map((result, childIndex) => ({
-        id: `${test.id || test.name}-parameter-${parameter._id || index + 1}-${result._id || childIndex + 1}`,
-        reportItemId: `local-${test.id || test.name}-${parameter._id || index + 1}-${result._id || childIndex + 1}`,
-        name: result.name,
-        parentPanelName: profileLabel,
-        parentTestName: children.length ? parameter.name : '',
-        profileCode: test.code || '',
-        category: test.category,
-        unit: result.unit || '',
-        range: result.referenceRange || result.range || '',
-        referenceRange: result.referenceRange || result.range || '',
-        inputType: result.inputType || 'numeric',
-        alertable: result.alertable !== false,
-        rate: 0,
-        value: result.defaultResult || '',
-        remark: '',
-      }));
+        return (children.length ? children : [parameter]).map(
+          (result, childIndex) => ({
+            id: `${test.id || test.name}-parameter-${parameter._id || index + 1}-${result._id || childIndex + 1}`,
+            reportItemId: `local-${test.id || test.name}-${parameter._id || index + 1}-${result._id || childIndex + 1}`,
+            name: result.name,
+            parentPanelName: profileLabel,
+            parentTestName: children.length ? parameter.name : "",
+            profileCode: test.code || "",
+            category: test.category,
+            unit: result.unit || "",
+            range: result.referenceRange || result.range || "",
+            referenceRange: result.referenceRange || result.range || "",
+            inputType: result.inputType || "numeric",
+            alertable: result.alertable !== false,
+            rate: 0,
+            value: result.defaultResult || "",
+            remark: "",
+          }),
+        );
       });
     });
 
@@ -754,42 +889,45 @@ export function AppProvider({ children }) {
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const chosen = chosenInvestigations(form);
-    const doctorId = String(form.get('doctorId') || '');
+    const doctorId = String(form.get("doctorId") || "");
     const referringDoctor = data.doctors.find(
-      (doctor) => doctor.id === doctorId || doctor.backendId === doctorId
+      (doctor) => doctor.id === doctorId || doctor.backendId === doctorId,
     );
 
-    const title = String(form.get('title') || '');
-    const rawName = String(form.get('name') || '').trim();
-    const firstName = String(form.get('firstName') || '').trim();
-    const lastName = String(form.get('lastName') || '').trim();
-    const name = rawName || [firstName, lastName].filter(Boolean).join(' ');
-    const age = Number(form.get('age'));
-    const ageUnit = String(form.get('ageUnit') || 'Years');
-    const gender = String(form.get('gender') || '');
-    const mobile = String(form.get('mobile') || '').trim();
-    const email = String(form.get('email') || '').trim();
-    const aadhaar = String(form.get('aadhaar') || '').trim();
-    const patientHistory = String(form.get('patientHistory') || '').trim();
+    const title = String(form.get("title") || "");
+    const rawName = String(form.get("name") || "").trim();
+    const firstName = String(form.get("firstName") || "").trim();
+    const lastName = String(form.get("lastName") || "").trim();
+    const name = rawName || [firstName, lastName].filter(Boolean).join(" ");
+    const age = Number(form.get("age"));
+    const ageUnit = String(form.get("ageUnit") || "Years");
+    const gender = String(form.get("gender") || "");
+    const mobile = String(form.get("mobile") || "").trim();
+    const email = String(form.get("email") || "").trim();
+    const aadhaar = String(form.get("aadhaar") || "").trim();
+    const patientHistory = String(form.get("patientHistory") || "").trim();
     const onlineReportRequested =
-      form.get('onlineReportRequested') === 'on' ||
-      form.get('onlineReportRequested') === 'true' ||
-      Boolean(form.get('onlineReportRequested'));
-    const address = String(form.get('address') || '').trim();
+      form.get("onlineReportRequested") === "on" ||
+      form.get("onlineReportRequested") === "true" ||
+      Boolean(form.get("onlineReportRequested"));
+    const address = String(form.get("address") || "").trim();
     const sampleType =
-      String(form.get('sampleType') || 'Blood').trim() || 'Blood';
+      String(form.get("sampleType") || "Blood").trim() || "Blood";
     const registeredOn =
-      String(form.get('registeredOn') || date()).trim() || date();
+      String(form.get("registeredOn") || date()).trim() || date();
     const collectedOn =
-      String(form.get('collectedOn') || registeredOn).trim() || registeredOn;
-    const reportedOn = String(form.get('reportedOn') || '').trim();
-    const feeOverrideRaw = form.get('feeOverride');
-    const feeOverride = feeOverrideRaw !== null && feeOverrideRaw !== '' ? Number(feeOverrideRaw) : null;
-    const paidAmount = Number(form.get('paidAmount') || 0);
+      String(form.get("collectedOn") || registeredOn).trim() || registeredOn;
+    const reportedOn = String(form.get("reportedOn") || "").trim();
+    const feeOverrideRaw = form.get("feeOverride");
+    const feeOverride =
+      feeOverrideRaw !== null && feeOverrideRaw !== ""
+        ? Number(feeOverrideRaw)
+        : null;
+    const paidAmount = Number(form.get("paidAmount") || 0);
 
     let backendResult = null;
-    let apiMsg = '';
-    let apiErr = '';
+    let apiMsg = "";
+    let apiErr = "";
     try {
       backendResult = await api.createPatient({
         title,
@@ -810,24 +948,28 @@ export function AppProvider({ children }) {
         feeOverride: feeOverride !== null ? feeOverride : undefined,
         doctorId:
           referringDoctor?.backendId ||
-          (referringDoctor?.id?.length === 24 ? referringDoctor.id : (doctorId && doctorId !== 'Self' ? doctorId : undefined)),
+          (referringDoctor?.id?.length === 24
+            ? referringDoctor.id
+            : doctorId && doctorId !== "Self"
+              ? doctorId
+              : undefined),
         tests: chosen.tests.map((t) => t.name),
         testGroups: chosen.groups,
       });
       if (backendResult) {
-        apiMsg = backendResult._apiMessage || 'Patient registered successfully';
+        apiMsg = backendResult._apiMessage || "Patient registered successfully";
       }
     } catch (err) {
       if (stopRejectedWrite(err)) return;
-      console.warn('Backend registration fallback:', err);
-      apiErr = err.message || 'Server connection error';
+      console.warn("Backend registration fallback:", err);
+      apiErr = err.message || "Server connection error";
     }
 
     const createdPatient = backendResult?.patient;
     const createdReport = backendResult?.report;
 
     const patient = {
-      id: createdPatient?.patientNumber || makeId('SD', data.patients.length),
+      id: createdPatient?.patientNumber || makeId("SD", data.patients.length),
       backendId: createdPatient?._id,
       title,
       name,
@@ -842,8 +984,8 @@ export function AppProvider({ children }) {
       sampleType,
       registeredOn,
       collectedOn: createdPatient?.collectedOn || collectedOn,
-      doctorId: referringDoctor?.id || '',
-      reference: referringDoctor?.name || 'Self',
+      doctorId: referringDoctor?.id || "",
+      reference: referringDoctor?.name || "Self",
       address,
     };
 
@@ -859,14 +1001,18 @@ export function AppProvider({ children }) {
           registeredOn: createdReport.registeredOn || registeredOn,
           collectedOn: createdReport.collectedOn || collectedOn,
           reportedOn: createdReport.reportedOn || reportedOn,
-          status: createdReport.status || 'Draft',
-            reportDesignSnapshot: createdReport.reportDesignSnapshot,
-            interpretation: createdReport.interpretation ?? '',
+          status: createdReport.status || "Draft",
+          reportDesignSnapshot: createdReport.reportDesignSnapshot,
+          interpretation: createdReport.interpretation ?? "",
+          ...(createdReport.interpretations !== undefined
+            ? { interpretations: createdReport.interpretations }
+            : {}),
           patientSnapshot: createdReport.patientSnapshot,
+          doctorSnapshot: createdReport.doctorSnapshot,
           createdOn: registeredOn,
           fee: Number(createdReport.fee || 0),
           paid: Number(createdReport.paid || 0),
-          doctorId: referringDoctor?.id || '',
+          doctorId: referringDoctor?.id || "",
           doctorPercentage: referringDoctor?.referralPercentage || 0,
           testGroups: chosen.groups,
           hasCustomItemOrder: Boolean(createdReport.hasCustomItemOrder),
@@ -886,50 +1032,53 @@ export function AppProvider({ children }) {
             resultConfig: i.resultConfig,
             unit: i.unitSnapshot,
             range: i.rangeSnapshot,
-            resultFlag: i.referenceRangeReview != null ? (i.resultFlag ?? '') : undefined,
+            resultFlag:
+              i.referenceRangeReview != null ? (i.resultFlag ?? "") : undefined,
             referenceBounds: i.referenceBounds,
             referenceRangeReview: i.referenceRangeReview,
             abnormalSettings: i.abnormalSettingsSnapshot,
-            value: i.value ?? '',
-            remark: i.remark || '',
+            value: i.value ?? "",
+            remark: i.remark || "",
             rate: i.rateSnapshot,
             alertable: i.alertableSnapshot,
             reportItemId: i._id,
             testId: i.testId,
-            category: i.categorySnapshot || '',
+            category: i.categorySnapshot || "",
             displayOrder: i.displayOrder !== undefined ? i.displayOrder : 0,
           })),
         }
       : chosen.tests.length > 0
-      ? {
-          id: crypto.randomUUID(),
-          number: makeId('SD-R', data.reports.length),
-          patientId: patient.id,
-          sampleType,
-          registeredOn,
-          collectedOn,
-          reportedOn,
-          status: 'Draft',
-          createdOn: registeredOn,
-          fee:
-            feeOverride !== null
-              ? feeOverride
-              : chosen.tests.reduce(
-                  (total, test) => total + Number(test.rate || 0),
-                  0
-                ),
-          paid: paidAmount,
-          doctorId: referringDoctor?.id || '',
-          doctorPercentage: referringDoctor?.referralPercentage || 0,
-          testGroups: chosen.groups,
-          bookedServices: chosen.tests.map((t) => ({
-            name: t.name,
-            rateSnapshot: Number(t.rate || (t.name?.toLowerCase() === 'hemoglobin' ? 500 : 0)),
-            testType: t.testType || 'investigation',
-          })),
-          tests: reportRows,
-        }
-      : null;
+        ? {
+            id: crypto.randomUUID(),
+            number: makeId("SD-R", data.reports.length),
+            patientId: patient.id,
+            sampleType,
+            registeredOn,
+            collectedOn,
+            reportedOn,
+            status: "Draft",
+            createdOn: registeredOn,
+            fee:
+              feeOverride !== null
+                ? feeOverride
+                : chosen.tests.reduce(
+                    (total, test) => total + Number(test.rate || 0),
+                    0,
+                  ),
+            paid: paidAmount,
+            doctorId: referringDoctor?.id || "",
+            doctorPercentage: referringDoctor?.referralPercentage || 0,
+            testGroups: chosen.groups,
+            bookedServices: chosen.tests.map((t) => ({
+              name: t.name,
+              rateSnapshot: Number(
+                t.rate || (t.name?.toLowerCase() === "hemoglobin" ? 500 : 0),
+              ),
+              testType: t.testType || "investigation",
+            })),
+            tests: reportRows,
+          }
+        : null;
 
     save((current) => ({
       ...current,
@@ -937,81 +1086,118 @@ export function AppProvider({ children }) {
       reports: report ? [report, ...current.reports] : current.reports,
     }));
     formElement?.reset?.();
-    setRegistrationGender('');
+    setRegistrationGender("");
     setBookingPickerKey((key) => key + 1);
 
     if (backendResult) {
       setNotice({
-        message: apiMsg || 'Patient registered successfully',
-        type: 'success',
+        message: apiMsg || "Patient registered successfully",
+        type: "success",
       });
     } else if (apiErr) {
       setNotice({
         message: apiErr,
-        type: 'warning',
+        type: "warning",
       });
     } else {
       setNotice({
-        message: 'Patient registered successfully',
-        type: 'success',
+        message: "Patient registered successfully",
+        type: "success",
       });
     }
-    return backendResult ? { success: true, patient: { ...patient, ...createdPatient, id: patient.id } } : { success: true, patient };
+    return backendResult
+      ? {
+          success: true,
+          patient: { ...patient, ...createdPatient, id: patient.id },
+        }
+      : { success: true, patient };
   };
 
   const updatePatient = async (patientId, payload) => {
     const existing = data.patients.find(
-      (p) => p.id === patientId || p.backendId === patientId
+      (p) => p.id === patientId || p.backendId === patientId,
     );
     const identifier = existing?.backendId || patientId;
 
     let backendResult = null;
-    let apiMsg = '';
-    let apiErr = '';
+    let apiMsg = "";
+    let apiErr = "";
 
     try {
       backendResult = await api.updatePatient(identifier, payload);
       if (backendResult) {
-        apiMsg = backendResult._apiMessage || 'Patient updated successfully';
+        apiMsg = backendResult._apiMessage || "Patient updated successfully";
       }
     } catch (err) {
       if (stopRejectedWrite(err)) return;
-      console.warn('Backend updatePatient fallback:', err);
-      apiErr = err.message || 'Server connection error';
+      console.warn("Backend updatePatient fallback:", err);
+      apiErr = err.message || "Server connection error";
     }
 
     const referringDoctor = data.doctors.find(
-      (doc) => doc.id === payload.doctorId || doc.backendId === payload.doctorId
+      (doc) =>
+        doc.id === payload.doctorId || doc.backendId === payload.doctorId,
     );
 
     const updatedPatient = {
       ...existing,
       ...payload,
       id: existing?.id || patientId,
-      backendId: existing?.backendId || (backendResult?._id ? backendResult._id : undefined),
-      title: payload.title !== undefined ? payload.title : existing?.title || '',
-      name: payload.name !== undefined ? payload.name.trim() : existing?.name || '',
+      backendId:
+        existing?.backendId ||
+        (backendResult?._id ? backendResult._id : undefined),
+      title:
+        payload.title !== undefined ? payload.title : existing?.title || "",
+      name:
+        payload.name !== undefined ? payload.name.trim() : existing?.name || "",
       age: payload.age !== undefined ? Number(payload.age) : existing?.age,
-      ageUnit: payload.ageUnit || existing?.ageUnit || 'Years',
-      gender: payload.gender || existing?.gender || '',
-      mobile: payload.mobile !== undefined ? payload.mobile.trim() : existing?.mobile || '',
-      email: payload.email !== undefined ? payload.email.trim() : existing?.email || '',
-      aadhaar: payload.aadhaar !== undefined ? payload.aadhaar.trim() : existing?.aadhaar || '',
-      patientHistory: payload.patientHistory !== undefined ? payload.patientHistory.trim() : existing?.patientHistory || '',
-      onlineReportRequested: payload.onlineReportRequested !== undefined ? Boolean(payload.onlineReportRequested) : existing?.onlineReportRequested || false,
-      address: payload.address !== undefined ? payload.address.trim() : existing?.address || '',
-      sampleType: payload.sampleType !== undefined ? payload.sampleType : existing?.sampleType || 'Blood',
-      registeredOn: payload.registeredOn !== undefined ? payload.registeredOn : existing?.registeredOn || '',
-      doctorId: referringDoctor?.id || payload.doctorId || '',
-      reference: referringDoctor?.name || (payload.doctorId ? 'Self' : existing?.reference || 'Self'),
+      ageUnit: payload.ageUnit || existing?.ageUnit || "Years",
+      gender: payload.gender || existing?.gender || "",
+      mobile:
+        payload.mobile !== undefined
+          ? payload.mobile.trim()
+          : existing?.mobile || "",
+      email:
+        payload.email !== undefined
+          ? payload.email.trim()
+          : existing?.email || "",
+      aadhaar:
+        payload.aadhaar !== undefined
+          ? payload.aadhaar.trim()
+          : existing?.aadhaar || "",
+      patientHistory:
+        payload.patientHistory !== undefined
+          ? payload.patientHistory.trim()
+          : existing?.patientHistory || "",
+      onlineReportRequested:
+        payload.onlineReportRequested !== undefined
+          ? Boolean(payload.onlineReportRequested)
+          : existing?.onlineReportRequested || false,
+      address:
+        payload.address !== undefined
+          ? payload.address.trim()
+          : existing?.address || "",
+      sampleType:
+        payload.sampleType !== undefined
+          ? payload.sampleType
+          : existing?.sampleType || "Blood",
+      registeredOn:
+        payload.registeredOn !== undefined
+          ? payload.registeredOn
+          : existing?.registeredOn || "",
+      doctorId: referringDoctor?.id || payload.doctorId || "",
+      reference:
+        referringDoctor?.name ||
+        (payload.doctorId ? "Self" : existing?.reference || "Self"),
     };
 
     save((current) => ({
       ...current,
       patients: current.patients.map((p) =>
-        p.id === updatedPatient.id || (updatedPatient.backendId && p.backendId === updatedPatient.backendId)
+        p.id === updatedPatient.id ||
+        (updatedPatient.backendId && p.backendId === updatedPatient.backendId)
           ? updatedPatient
-          : p
+          : p,
       ),
       reports: current.reports.map((r) =>
         r.patientId === updatedPatient.id
@@ -1019,24 +1205,24 @@ export function AppProvider({ children }) {
               ...r,
               sampleType: updatedPatient.sampleType || r.sampleType,
             }
-          : r
+          : r,
       ),
     }));
 
     if (backendResult) {
       setNotice({
-        message: apiMsg || 'Patient details updated successfully',
-        type: 'success',
+        message: apiMsg || "Patient details updated successfully",
+        type: "success",
       });
     } else if (apiErr) {
       setNotice({
         message: `Saved locally: ${apiErr}`,
-        type: 'warning',
+        type: "warning",
       });
     } else {
       setNotice({
-        message: 'Patient details updated successfully',
-        type: 'success',
+        message: "Patient details updated successfully",
+        type: "success",
       });
     }
 
@@ -1047,26 +1233,60 @@ export function AppProvider({ children }) {
     save((current) => ({
       ...current,
       reports: current.reports.map((candidate) => {
-        if (candidate.id !== reportId || candidate.version > latest.version) return candidate;
-        const previous = new Map(candidate.tests.map(test => [String(test.reportItemId), test]));
+        if (candidate.id !== reportId || candidate.version > latest.version)
+          return candidate;
+        const previous = new Map(
+          candidate.tests.map((test) => [String(test.reportItemId), test]),
+        );
         return {
-          ...candidate, version: latest.version, status: latest.status,
-          finalResultIds: latest.finalResultIds, isPartial: latest.isPartial,
-          patientSnapshot: latest.patientSnapshot, reportDesignSnapshot: latest.reportDesignSnapshot,
-          interpretation: latest.interpretation ?? '', sampleType: latest.sampleType,
-          reportedOn: latest.reportedOn, collectedOn: latest.collectedOn,
+          ...candidate,
+          version: latest.version,
+          status: latest.status,
+          finalResultIds: latest.finalResultIds,
+          isPartial: latest.isPartial,
+          patientSnapshot: latest.patientSnapshot,
+          doctorSnapshot: latest.doctorSnapshot,
+          reportDesignSnapshot: latest.reportDesignSnapshot,
+          interpretation: latest.interpretation ?? "",
+          ...(latest.interpretations !== undefined
+            ? { interpretations: latest.interpretations }
+            : {}),
+          bookedServices: latest.bookedServices ?? candidate.bookedServices,
+          sampleType: latest.sampleType,
+          reportedOn: latest.reportedOn,
+          collectedOn: latest.collectedOn,
           finalisedAt: latest.finalisedAt,
-          fee: latest.fee, discount: latest.discount, paid: latest.paid,
+          fee: latest.fee,
+          discount: latest.discount,
+          paid: latest.paid,
           invoice: latest.invoice ?? candidate.invoice,
           showFinalFlags: latest.showFinalFlags ?? candidate.showFinalFlags,
-          tests: latest.items.map(row => ({
-            ...previous.get(String(row._id)), reportItemId: row._id, name: row.testNameSnapshot,
-            value: row.value ?? '', remark: row.remark ?? '', unit: row.unitSnapshot,
-            range: row.rangeSnapshot, resultFlag: row.resultFlag ?? '',
-            referenceBounds: row.referenceBounds, referenceRangeReview: row.referenceRangeReview,
-            abnormalSettings: row.abnormalSettingsSnapshot, calculation: row.calculation,
-            formulaSnapshot: row.formulaSnapshot, resultConfig: row.resultConfig,
-            selectedOptions: row.selectedOptions, inputType: row.inputType,
+          tests: latest.items.map((row) => ({
+            ...previous.get(String(row._id)),
+            reportItemId: row._id,
+            name: row.testNameSnapshot,
+            bookedServiceId:
+              row.bookedServiceId ??
+              previous.get(String(row._id))?.bookedServiceId,
+            bookableTestId:
+              row.bookableTestId ??
+              previous.get(String(row._id))?.bookableTestId,
+            parentPanelName:
+              row.parentPanelName ??
+              previous.get(String(row._id))?.parentPanelName,
+            value: row.value ?? "",
+            remark: row.remark ?? "",
+            unit: row.unitSnapshot,
+            range: row.rangeSnapshot,
+            resultFlag: row.resultFlag ?? "",
+            referenceBounds: row.referenceBounds,
+            referenceRangeReview: row.referenceRangeReview,
+            abnormalSettings: row.abnormalSettingsSnapshot,
+            calculation: row.calculation,
+            formulaSnapshot: row.formulaSnapshot,
+            resultConfig: row.resultConfig,
+            selectedOptions: row.selectedOptions,
+            inputType: row.inputType,
           })),
         };
       }),
@@ -1074,11 +1294,12 @@ export function AppProvider({ children }) {
   };
 
   const updateReport = async (reportId, payload) => {
-    const report = data.reports.find(r => r.id === reportId);
-    if (!report?.backendId) throw new Error('Reload the report before editing.');
+    const report = data.reports.find((r) => r.id === reportId);
+    if (!report?.backendId)
+      throw new Error("Reload the report before editing.");
     const saved = await api.amendReport(report.backendId, payload);
     applySavedReport(reportId, saved);
-    setNotice({ message: 'Report updated and finalised', type: 'success' });
+    setNotice({ message: "Report updated and finalised", type: "success" });
     openReport(report);
   };
 
@@ -1086,13 +1307,18 @@ export function AppProvider({ children }) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const customReportedOn =
-      String(values.get('reportedOn') || date()).trim() || date();
+      String(values.get("reportedOn") || date()).trim() || date();
     const tests = report.tests;
-    const missing = tests.filter(test => !test.formulaSnapshot &&
-      !String(test.value ?? '').trim() &&
-      (!test.optional || test.resultConfig?.required || (allowPartial && isFormulaInput(test, tests))));
+    const missing = tests.filter(
+      (test) =>
+        !test.formulaSnapshot &&
+        !String(test.value ?? "").trim() &&
+        (!test.optional ||
+          test.resultConfig?.required ||
+          (allowPartial && isFormulaInput(test, tests))),
+    );
     if (missing.length && !allowPartial) {
-      setNotice('Enter every required observed value before finalising.');
+      setNotice("Enter every required observed value before finalising.");
       return;
     }
 
@@ -1101,8 +1327,9 @@ export function AppProvider({ children }) {
       report.backendId || (report.id?.length === 24 ? report.id : null);
     if (!targetId) {
       setNotice({
-        message: 'This report is not linked to the server. Refresh the booking and try again.',
-        type: 'error',
+        message:
+          "This report is not linked to the server. Refresh the booking and try again.",
+        type: "error",
       });
       return;
     }
@@ -1115,42 +1342,64 @@ export function AppProvider({ children }) {
         items: resultsPayload,
         reportedOn: customReportedOn,
         interpretation: report.interpretation,
+        ...(report.interpretations !== undefined
+          ? { interpretations: report.interpretations }
+          : {}),
       });
     } catch (err) {
       setNotice({
-        message: err.message || 'Unable to finalise the report. No changes were saved.',
-        type: 'error',
+        message:
+          err.message ||
+          "Unable to finalise the report. No changes were saved.",
+        type: "error",
       });
       return;
     }
 
     const updated = {
       ...report,
-      status: 'Final',
+      status: "Final",
       version: savedReport.version,
       finalResultIds: savedReport.finalResultIds,
       isPartial: savedReport.isPartial,
       patientSnapshot: savedReport.patientSnapshot,
+      doctorSnapshot: savedReport.doctorSnapshot,
       reportDesignSnapshot: savedReport.reportDesignSnapshot,
       interpretation: savedReport.interpretation,
+      ...(savedReport.interpretations !== undefined
+        ? { interpretations: savedReport.interpretations }
+        : {}),
       reportedOn: savedReport.reportedOn || customReportedOn,
       finalisedAt: savedReport.finalisedAt,
       tests: tests.map((test) => {
-        const item = savedReport.items?.find((row) => String(row._id) === String(test.reportItemId));
-        return item ? { ...test, value: item.value, remark: item.remark, selectedOptions: item.selectedOptions, calculation: item.calculation,
-          range: item.rangeSnapshot, resultFlag: item.resultFlag ?? '', referenceBounds: item.referenceBounds,
-          referenceRangeReview: item.referenceRangeReview, abnormalSettings: item.abnormalSettingsSnapshot } : test;
+        const item = savedReport.items?.find(
+          (row) => String(row._id) === String(test.reportItemId),
+        );
+        return item
+          ? {
+              ...test,
+              value: item.value,
+              remark: item.remark,
+              selectedOptions: item.selectedOptions,
+              calculation: item.calculation,
+              range: item.rangeSnapshot,
+              resultFlag: item.resultFlag ?? "",
+              referenceBounds: item.referenceBounds,
+              referenceRangeReview: item.referenceRangeReview,
+              abnormalSettings: item.abnormalSettingsSnapshot,
+            }
+          : test;
       }),
     };
     save((current) => ({
       ...current,
       reports: current.reports.map((item) =>
-        item.id === report.id ? updated : item
+        item.id === report.id ? updated : item,
       ),
     }));
     setSelectedId(updated.id);
-    setView('preview');
-    setNotice('Report finalised and ready to print.');
+    setView("preview");
+    setNotice("Report finalised and ready to print.");
   };
 
   const refreshReportDocument = async (report) => {
@@ -1161,7 +1410,7 @@ export function AppProvider({ children }) {
 
   const openReport = (report) => {
     setSelectedId(report.id);
-    setView('preview');
+    setView("preview");
   };
 
   const openInvoice = (report) => {
@@ -1172,13 +1421,13 @@ export function AppProvider({ children }) {
     if (due > 0) {
       setNotice(
         `Collect remaining balance of â‚¹${due.toFixed(
-          2
-        )} before generating the invoice for ${report.number}.`
+          2,
+        )} before generating the invoice for ${report.number}.`,
       );
       return;
     }
     setInvoiceId(report.id);
-    setView('invoice');
+    setView("invoice");
   };
 
   const reorderReportTests = async (reportId, orderedItemIds) => {
@@ -1197,7 +1446,7 @@ export function AppProvider({ children }) {
               const updatedItems = res.items || [];
               const testMap = new Map();
               (r.tests || []).forEach((t) =>
-                testMap.set(String(t.reportItemId || t.name), t)
+                testMap.set(String(t.reportItemId || t.name), t),
               );
 
               const newTests = updatedItems.map((item) => {
@@ -1220,21 +1469,26 @@ export function AppProvider({ children }) {
                   resultConfig: item.resultConfig,
                   unit: item.unitSnapshot,
                   range: item.rangeSnapshot,
-                  resultFlag: item.referenceRangeReview != null ? (item.resultFlag ?? '') : undefined,
+                  resultFlag:
+                    item.referenceRangeReview != null
+                      ? (item.resultFlag ?? "")
+                      : undefined,
                   referenceBounds: item.referenceBounds,
                   referenceRangeReview: item.referenceRangeReview,
                   abnormalSettings: item.abnormalSettingsSnapshot,
                   value:
-                    item.value !== undefined ? item.value : existing?.value || '',
+                    item.value !== undefined
+                      ? item.value
+                      : existing?.value || "",
                   remark:
                     item.remark !== undefined
                       ? item.remark
-                      : existing?.remark || '',
+                      : existing?.remark || "",
                   rate: item.rateSnapshot,
                   alertable: item.alertableSnapshot,
                   reportItemId: item._id,
                   testId: item.testId,
-                  category: item.categorySnapshot || existing?.category || '',
+                  category: item.categorySnapshot || existing?.category || "",
                   displayOrder: item.displayOrder,
                 };
               });
@@ -1250,13 +1504,13 @@ export function AppProvider({ children }) {
           return next;
         });
         setNotice({
-          message: 'Investigation order saved successfully.',
-          type: 'success',
+          message: "Investigation order saved successfully.",
+          type: "success",
         });
         return res;
       }
     } catch (err) {
-      console.warn('Backend reorderReportTests error:', err);
+      console.warn("Backend reorderReportTests error:", err);
       throw err;
     }
   };
@@ -1265,32 +1519,32 @@ export function AppProvider({ children }) {
     if (!selected) return;
     const outputMode = reportPrintOption;
     const fileName = `SD-Report-${selected.number}${
-      outputMode === 'without' ? '-without-letterhead' : ''
+      outputMode === "without" ? "-without-letterhead" : ""
     }.pdf`;
     setReportPdfMode(outputMode);
     setIsGeneratingReportPdf(true);
     try {
       await new Promise((resolve) =>
         window.requestAnimationFrame(() =>
-          window.requestAnimationFrame(resolve)
-        )
+          window.requestAnimationFrame(resolve),
+        ),
       );
       await awaitReportFonts();
-      const reportElement = document.querySelector('.report-stack');
-      if (!reportElement) throw new Error('Report preview is unavailable.');
-      const { default: html2pdf } = await import('html2pdf.js');
+      const reportElement = document.querySelector(".report-stack");
+      if (!reportElement) throw new Error("Report preview is unavailable.");
+      const { default: html2pdf } = await import("html2pdf.js");
       const pdf = await html2pdf()
         .set({
           margin: 0,
           filename: fileName,
-          image: { type: 'jpeg', quality: 0.98 },
-          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-          pagebreak: { mode: ['css', 'legacy'] },
+          image: { type: "jpeg", quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+          pagebreak: { mode: ["css", "legacy"] },
         })
         .from(reportElement)
-        .outputPdf('blob');
-      const file = new File([pdf], fileName, { type: 'application/pdf' });
+        .outputPdf("blob");
+      const file = new File([pdf], fileName, { type: "application/pdf" });
       if (navigator.canShare?.({ files: [file] }) && navigator.share) {
         try {
           await navigator.share({
@@ -1298,19 +1552,19 @@ export function AppProvider({ children }) {
             title: `Report ${selected.number}`,
           });
         } catch (error) {
-          if (error?.name !== 'AbortError') throw error;
+          if (error?.name !== "AbortError") throw error;
         }
       } else {
         const downloadUrl = URL.createObjectURL(pdf);
-        const link = document.createElement('a');
+        const link = document.createElement("a");
         link.href = downloadUrl;
         link.download = fileName;
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
-        setNotice('PDF generated and downloaded. It is ready to share.');
+        setNotice("PDF generated and downloaded. It is ready to share.");
       }
     } catch {
-      setNotice('Unable to generate the PDF. Please try again.');
+      setNotice("Unable to generate the PDF. Please try again.");
     } finally {
       setReportPdfMode(null);
       setIsGeneratingReportPdf(false);
@@ -1318,11 +1572,11 @@ export function AppProvider({ children }) {
   };
 
   const printCatalogue = () => {
-    document.body.classList.add('print-catalogue');
-    printDocument('SD-Test-Availability');
+    document.body.classList.add("print-catalogue");
+    printDocument("SD-Test-Availability");
     window.setTimeout(
-      () => document.body.classList.remove('print-catalogue'),
-      1000
+      () => document.body.classList.remove("print-catalogue"),
+      1000,
     );
   };
 
@@ -1330,46 +1584,47 @@ export function AppProvider({ children }) {
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
-    const patientId = form.get('patientId');
+    const patientId = form.get("patientId");
     const chosen = chosenInvestigations(form);
     if (!patientId || !chosen.tests.length) {
       setNotice({
-        title: 'Validation',
+        title: "Validation",
         message:
-          'Choose a patient and at least one test group or individual investigation.',
-        type: 'warning',
+          "Choose a patient and at least one test group or individual investigation.",
+        type: "warning",
       });
       return;
     }
     const patient = data.patients.find((item) => item.id === patientId);
     const formDoctorId = String(
-      form.get('doctorId') || newReportDoctorId || ''
+      form.get("doctorId") || newReportDoctorId || "",
     ).trim();
-    const doctorIdToUse = formDoctorId || patient?.doctorId || '';
+    const doctorIdToUse = formDoctorId || patient?.doctorId || "";
     const referringDoctor = data.doctors.find(
-      (doctor) => doctor.id === doctorIdToUse || doctor.backendId === doctorIdToUse
+      (doctor) =>
+        doctor.id === doctorIdToUse || doctor.backendId === doctorIdToUse,
     );
-    const inputFee = Number(form.get('fee') || 0);
+    const inputFee = Number(form.get("fee") || 0);
     const calculatedFee = chosen.tests.reduce(
       (total, test) => total + Number(test.rate || 0),
-      0
+      0,
     );
     const fee = inputFee > 0 ? inputFee : calculatedFee;
     const sampleType =
-      String(form.get('sampleType') || patient?.sampleType || 'Blood').trim() ||
-      'Blood';
+      String(form.get("sampleType") || patient?.sampleType || "Blood").trim() ||
+      "Blood";
     const registeredOn =
       String(
-        form.get('registeredOn') || patient?.registeredOn || date()
+        form.get("registeredOn") || patient?.registeredOn || date(),
       ).trim() || date();
     const collectedOn =
-      String(form.get('collectedOn') || registeredOn).trim() || registeredOn;
-    const reportedOn = String(form.get('reportedOn') || '').trim();
+      String(form.get("collectedOn") || registeredOn).trim() || registeredOn;
+    const reportedOn = String(form.get("reportedOn") || "").trim();
     const reportRows = makeResultRows(chosen.tests);
 
     let backendReport = null;
-    let apiMsg = '';
-    let apiErr = '';
+    let apiMsg = "";
+    let apiErr = "";
     try {
       const patientIdentifier = patient?.backendId || patient?.id;
       const backendDoctorId =
@@ -1391,17 +1646,17 @@ export function AppProvider({ children }) {
       } catch (innerErr) {
         if (
           patient &&
-          (innerErr.message?.toLowerCase().includes('not found') ||
+          (innerErr.message?.toLowerCase().includes("not found") ||
             innerErr.status === 404)
         ) {
           const regResult = await api.createPatient({
-            title: patient.title || '',
+            title: patient.title || "",
             name: patient.name,
             age: patient.age,
-            ageUnit: patient.ageUnit || 'Years',
+            ageUnit: patient.ageUnit || "Years",
             gender: patient.gender,
-            mobile: patient.mobile || '',
-            address: patient.address || '',
+            mobile: patient.mobile || "",
+            address: patient.address || "",
             sampleType,
             registeredOn,
             collectedOn,
@@ -1430,12 +1685,13 @@ export function AppProvider({ children }) {
       }
 
       if (backendReport) {
-        apiMsg = backendReport._apiMessage || 'Draft report created successfully';
+        apiMsg =
+          backendReport._apiMessage || "Draft report created successfully";
       }
     } catch (err) {
       if (stopRejectedWrite(err)) return;
-      console.warn('Backend create report fallback:', err);
-      apiErr = err.message || 'Server connection error';
+      console.warn("Backend create report fallback:", err);
+      apiErr = err.message || "Server connection error";
     }
 
     const report = backendReport
@@ -1448,14 +1704,18 @@ export function AppProvider({ children }) {
           registeredOn: backendReport.registeredOn || registeredOn,
           collectedOn: backendReport.collectedOn || collectedOn,
           reportedOn: backendReport.reportedOn || reportedOn,
-          status: backendReport.status || 'Draft',
-            reportDesignSnapshot: backendReport.reportDesignSnapshot,
-            interpretation: backendReport.interpretation ?? '',
+          status: backendReport.status || "Draft",
+          reportDesignSnapshot: backendReport.reportDesignSnapshot,
+          interpretation: backendReport.interpretation ?? "",
+          ...(backendReport.interpretations !== undefined
+            ? { interpretations: backendReport.interpretations }
+            : {}),
           patientSnapshot: backendReport.patientSnapshot,
+          doctorSnapshot: backendReport.doctorSnapshot,
           createdOn: registeredOn,
           fee: Number(backendReport.fee || fee || 0),
           paid: Number(backendReport.paid || 0),
-          doctorId: referringDoctor?.id || backendReport.doctorId || '',
+          doctorId: referringDoctor?.id || backendReport.doctorId || "",
           doctorBackendId: referringDoctor?.backendId,
           doctorPercentage:
             referringDoctor?.referralPercentage ??
@@ -1482,40 +1742,44 @@ export function AppProvider({ children }) {
             resultConfig: i.resultConfig,
             unit: i.unitSnapshot,
             range: i.rangeSnapshot,
-            resultFlag: i.referenceRangeReview != null ? (i.resultFlag ?? '') : undefined,
+            resultFlag:
+              i.referenceRangeReview != null ? (i.resultFlag ?? "") : undefined,
             referenceBounds: i.referenceBounds,
             referenceRangeReview: i.referenceRangeReview,
             abnormalSettings: i.abnormalSettingsSnapshot,
-            value: i.value ?? '',
-            remark: i.remark || '',
+            value: i.value ?? "",
+            remark: i.remark || "",
             rate: i.rateSnapshot,
             alertable: i.alertableSnapshot,
             reportItemId: i._id,
             testId: i.testId,
-            category: i.categorySnapshot || '',
+            category: i.categorySnapshot || "",
             displayOrder: i.displayOrder !== undefined ? i.displayOrder : 0,
           })),
         }
       : {
           id: crypto.randomUUID(),
-          number: makeId('SD-R', data.reports.length),
+          number: makeId("SD-R", data.reports.length),
           patientId,
           sampleType,
           registeredOn,
           collectedOn,
           reportedOn,
-          status: 'Draft',
+          status: "Draft",
           createdOn: registeredOn,
           fee,
           paid: 0,
-          doctorId: referringDoctor?.id || '',
+          doctorId: referringDoctor?.id || "",
           doctorBackendId: referringDoctor?.backendId,
           doctorPercentage: referringDoctor?.referralPercentage || 0,
+          doctorSnapshot: { name: referringDoctor?.name || "Self" },
           testGroups: chosen.groups,
           bookedServices: chosen.tests.map((t) => ({
             name: t.name,
-            rateSnapshot: Number(t.rate || (t.name?.toLowerCase() === 'hemoglobin' ? 500 : 0)),
-            testType: t.testType || 'investigation',
+            rateSnapshot: Number(
+              t.rate || (t.name?.toLowerCase() === "hemoglobin" ? 500 : 0),
+            ),
+            testType: t.testType || "investigation",
           })),
           tests: reportRows,
         };
@@ -1524,34 +1788,38 @@ export function AppProvider({ children }) {
       ...current,
       patients: current.patients.map((patient) =>
         patient.id === patientId && referringDoctor
-          ? { ...patient, doctorId: referringDoctor.id, reference: referringDoctor.name }
-          : patient
+          ? {
+              ...patient,
+              doctorId: referringDoctor.id,
+              reference: referringDoctor.name,
+            }
+          : patient,
       ),
       reports: [report, ...current.reports],
     }));
     formElement?.reset?.();
-    setNewReportPatientId('');
-    setNewReportDoctorId('');
+    setNewReportPatientId("");
+    setNewReportDoctorId("");
     setBookingFee(0);
 
     if (backendReport) {
       setNotice({
-        message: apiMsg || 'Draft report created successfully',
-        type: 'success',
+        message: apiMsg || "Draft report created successfully",
+        type: "success",
       });
     } else if (apiErr) {
       setNotice({
         message: apiErr,
-        type: 'warning',
+        type: "warning",
       });
     } else {
       setNotice({
-        message: 'Draft report created successfully',
-        type: 'success',
+        message: "Draft report created successfully",
+        type: "success",
       });
     }
 
-    setView('results');
+    setView("results");
   };
 
   const addTest = async (event) => {
@@ -1559,20 +1827,22 @@ export function AppProvider({ children }) {
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const test = catalogueDetails({
-      code: String(form.get('code') || '').trim().toUpperCase(),
-      name: String(form.get('name') || '').trim(),
-      category: String(form.get('category') || '').trim(),
-      unit: String(form.get('unit') || '').trim(),
-      range: String(form.get('range') || '').trim(),
-      rate: form.get('rate'),
+      code: String(form.get("code") || "")
+        .trim()
+        .toUpperCase(),
+      name: String(form.get("name") || "").trim(),
+      category: String(form.get("category") || "").trim(),
+      unit: String(form.get("unit") || "").trim(),
+      range: String(form.get("range") || "").trim(),
+      rate: form.get("rate"),
     });
     if (!test.name) return;
     if (
       catalogue.some(
-        (item) => (item.name || '').toLowerCase() === test.name.toLowerCase()
+        (item) => (item.name || "").toLowerCase() === test.name.toLowerCase(),
       )
     ) {
-      setNotice('This investigation already exists.');
+      setNotice("This investigation already exists.");
       return;
     }
     let backendTest = null;
@@ -1580,15 +1850,15 @@ export function AppProvider({ children }) {
       backendTest = await api.createTest({
         code: test.code,
         name: test.name,
-        category: test.category || 'Biochemistry',
-        unit: test.unit || '',
+        category: test.category || "Biochemistry",
+        unit: test.unit || "",
         referenceRange: test.range,
         rate: Number(test.rate || 0),
       });
       setNotice(`âœ“ ${test.name} added to the test catalogue.`);
     } catch (err) {
       if (stopRejectedWrite(err)) return;
-      console.warn('Backend add test fallback:', err);
+      console.warn("Backend add test fallback:", err);
       setNotice(`${test.name} added to the test catalogue.`);
     }
     const saved = {
@@ -1627,7 +1897,7 @@ export function AppProvider({ children }) {
       setNotice(`âœ“ ${updated.name} updated successfully.`);
     } catch (err) {
       if (stopRejectedWrite(err)) return;
-      console.warn('Backend update test fallback:', err);
+      console.warn("Backend update test fallback:", err);
       setNotice(`${updated.name} updated.`);
     }
     save((current) => ({
@@ -1639,7 +1909,7 @@ export function AppProvider({ children }) {
               backendId: savedBackendId,
               id: savedBackendId || test.id,
             }
-          : test
+          : test,
       ),
     }));
   };
@@ -1657,10 +1927,13 @@ export function AppProvider({ children }) {
       setNotice(`âœ“ ${name} removed from the catalogue.`);
     } catch (err) {
       if (stopRejectedWrite(err)) return;
-      console.warn('Backend delete test fallback:', err);
+      console.warn("Backend delete test fallback:", err);
       setNotice(`${name} removed from the catalogue.`);
     }
-    save((current) => ({ ...current, tests: current.tests.filter((test) => test.name !== name) }));
+    save((current) => ({
+      ...current,
+      tests: current.tests.filter((test) => test.name !== name),
+    }));
   };
 
   const addDoctor = async (event) => {
@@ -1668,11 +1941,11 @@ export function AppProvider({ children }) {
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const raw = {
-      name: String(form.get('name')).trim(),
-      specialty: String(form.get('specialty')).trim(),
-      mobile: String(form.get('mobile')).trim(),
-      address: String(form.get('address')).trim(),
-      referralPercentage: form.get('referralPercentage'),
+      name: String(form.get("name")).trim(),
+      specialty: String(form.get("specialty")).trim(),
+      mobile: String(form.get("mobile")).trim(),
+      address: String(form.get("address")).trim(),
+      referralPercentage: form.get("referralPercentage"),
     };
     if (!raw.name) return;
     let backendDoctor = null;
@@ -1686,13 +1959,13 @@ export function AppProvider({ children }) {
       });
     } catch (err) {
       if (stopRejectedWrite(err)) return;
-      console.warn('Backend add doctor fallback:', err);
+      console.warn("Backend add doctor fallback:", err);
     }
     const doctor = normaliseDoctor({
       id: backendDoctor?._id || crypto.randomUUID(),
       backendId: backendDoctor?._id,
       doctorCode:
-        backendDoctor?.doctorCode || makeId('DR', data.doctors.length),
+        backendDoctor?.doctorCode || makeId("DR", data.doctors.length),
       name: raw.name,
       specialty: raw.specialty,
       mobile: raw.mobile,
@@ -1707,7 +1980,7 @@ export function AppProvider({ children }) {
   const updateDoctor = async (doctorId, draft) => {
     const updated = normaliseDoctor({ ...draft, id: doctorId });
     if (!updated.name) {
-      setNotice('A doctor or organisation name is required.');
+      setNotice("A doctor or organisation name is required.");
       return;
     }
     const existing = data.doctors.find((d) => d.id === doctorId);
@@ -1722,20 +1995,35 @@ export function AppProvider({ children }) {
         });
       } catch (err) {
         if (stopRejectedWrite(err)) return;
-      console.warn('Backend update doctor fallback:', err);
+        console.warn("Backend update doctor fallback:", err);
       }
     }
     save((current) => ({
       ...current,
       doctors: current.doctors.map((doctor) =>
-        doctor.id === doctorId ? updated : doctor
+        doctor.id === doctorId ? updated : doctor,
       ),
     }));
     setNotice(`${updated.name} updated.`);
   };
 
+  const deleteDoctor = async (doctor) => {
+    try {
+      const backendId = doctor.backendId || (/^[a-f\d]{24}$/i.test(doctor.id) ? doctor.id : null);
+      if (backendId) await api.updateDoctor(backendId, { isActive: false });
+      save((current) => ({
+        ...current,
+        doctors: current.doctors.filter(({ id }) => id !== doctor.id),
+      }));
+      setNotice(`${doctor.name} removed from referring doctors.`);
+    } catch (error) {
+      if (stopRejectedWrite(error)) return;
+      setNotice({ title: "Could not delete doctor", message: error.message, type: "error" });
+    }
+  };
+
   const collectPayment = async (report, paymentData) => {
-    const isObject = typeof paymentData === 'object' && paymentData !== null;
+    const isObject = typeof paymentData === "object" && paymentData !== null;
     const prevPaid = Number(report.paid || 0);
     const numTotal =
       isObject && paymentData.total !== undefined
@@ -1748,7 +2036,7 @@ export function AppProvider({ children }) {
     const paymentMethod =
       (isObject && (paymentData.paymentMode || paymentData.paymentMethod)) ||
       report.paymentMethod ||
-      'Cash';
+      "Cash";
 
     let collectingNow = 0;
     if (isObject) {
@@ -1774,7 +2062,8 @@ export function AppProvider({ children }) {
         const invoices = await api.getInvoices({
           reportId: report.backendId || report.id,
         });
-        if (!invoices?.[0]?._id) throw new Error('No invoice found for this report.');
+        if (!invoices?.[0]?._id)
+          throw new Error("No invoice found for this report.");
         await api.recordPayment(invoices[0]._id, {
           amount: collectingNow,
           method: paymentMethod,
@@ -1782,11 +2071,11 @@ export function AppProvider({ children }) {
         });
       } catch (err) {
         if (stopRejectedWrite(err)) return;
-        alert(err.message || 'Payment could not be saved.');
+        alert(err.message || "Payment could not be saved.");
         return;
       }
     } else {
-      alert('Please sync this report before collecting payment.');
+      alert("Please sync this report before collecting payment.");
       return;
     }
 
@@ -1803,42 +2092,42 @@ export function AppProvider({ children }) {
               paidOn: date(),
               isCollected: newDue === 0,
             }
-          : item
+          : item,
       ),
     }));
 
     const p = data.patients.find((item) => item.id === report.patientId);
-    const pName = p ? patientName(p) : 'Patient';
+    const pName = p ? patientName(p) : "Patient";
     if (newDue === 0) {
       setNotice({
-        title: 'Payment complete',
+        title: "Payment complete",
         message:
           prevPaid > 0
             ? `Due cleared: â‚¹${collectingNow.toFixed(
-                2
+                2,
               )} collected for ${pName} (${
                 report.number
               }). Full bill of â‚¹${numTotal.toFixed(
-                2
+                2,
               )} is now Paid in Full. Tax Invoice is ready to print.`
             : `Full payment of â‚¹${collectingNow.toFixed(
-                2
+                2,
               )} recorded for ${pName} (${
                 report.number
               }). Tax Invoice is ready to print.`,
-        type: 'success',
+        type: "success",
       });
     } else {
       setNotice({
-        title: 'Partial payment recorded',
+        title: "Partial payment recorded",
         message: `Partial payment of â‚¹${collectingNow.toFixed(
-          2
+          2,
         )} recorded for ${pName} (${
           report.number
         }). Remaining due: â‚¹${newDue.toFixed(
-          2
+          2,
         )}. Tax invoice will be generated upon full payment.`,
-        type: 'warning',
+        type: "warning",
       });
     }
   };
@@ -1850,33 +2139,41 @@ export function AppProvider({ children }) {
       await awaitReportFonts();
       if (!active) return;
       printDocument(
-        "SD-Report-" + selected.number + (reportPrintMode === "without" ? "-without-letterhead" : "")
+        "SD-Report-" +
+          selected.number +
+          (reportPrintMode === "without" ? "-without-letterhead" : ""),
       );
       setReportPrintMode(null);
     }
     printReport();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [reportPrintMode, selected]);
 
   const handleLogin = async (event) => {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
-    const username = String(values.get('username') || '').trim();
-    const password = String(values.get('password') || '');
-    setLoginError('');
+    const username = String(values.get("username") || "").trim();
+    const password = String(values.get("password") || "");
+    setLoginError("");
 
     if (!username || !password) {
-      setLoginError('Please enter username/email and password.');
+      setLoginError("Please enter username/email and password.");
       return;
     }
 
     try {
       setAuthLoading(true);
       await api.login(username, password);
-      setLoginError('');
-      setNotice({ type: 'success', title: 'Signed in', message: 'New Sangam Diagnostic Centre' });
+      setLoginError("");
+      setNotice({
+        type: "success",
+        title: "Signed in",
+        message: "New Sangam Diagnostic Centre",
+      });
     } catch (err) {
-      setLoginError(err.message || 'Invalid username or password');
+      setLoginError(err.message || "Invalid username or password");
     } finally {
       setAuthLoading(false);
     }
@@ -1889,27 +2186,29 @@ export function AppProvider({ children }) {
 
     try {
       setAuthLoading(true);
-      setAuthNotice('');
-      const isEmail = identifier.includes('@');
-      const payload = isEmail ? { email: identifier } : { username: identifier };
+      setAuthNotice("");
+      const isEmail = identifier.includes("@");
+      const payload = isEmail
+        ? { email: identifier }
+        : { username: identifier };
       const res = await api.forgetPassword(payload);
 
       const emailReturned = res?.email || identifier;
       setMaskedEmail(emailReturned);
-      setAuthMode('reset');
+      setAuthMode("reset");
 
       let msg = `OTP sent to ${emailReturned}. Valid for 10 minutes.`;
       if (res?.devOtp) {
         msg += ` [Dev OTP: ${res.devOtp}]`;
       }
       setAuthNotice(msg);
-      setAuthNoticeType('success');
+      setAuthNoticeType("success");
     } catch (err) {
       setAuthNotice(
         err.message ||
-          'Failed to send OTP. Please check the email/username and try again.'
+          "Failed to send OTP. Please check the email/username and try again.",
       );
-      setAuthNoticeType('error');
+      setAuthNoticeType("error");
     } finally {
       setAuthLoading(false);
     }
@@ -1921,9 +2220,11 @@ export function AppProvider({ children }) {
 
     try {
       setAuthLoading(true);
-      setAuthNotice('');
-      const isEmail = identifier.includes('@');
-      const payload = isEmail ? { email: identifier } : { username: identifier };
+      setAuthNotice("");
+      const isEmail = identifier.includes("@");
+      const payload = isEmail
+        ? { email: identifier }
+        : { username: identifier };
       const res = await api.forgetPassword(payload);
 
       let msg = `A new OTP has been sent to ${res?.email || identifier}.`;
@@ -1931,10 +2232,10 @@ export function AppProvider({ children }) {
         msg += ` [Dev OTP: ${res.devOtp}]`;
       }
       setAuthNotice(msg);
-      setAuthNoticeType('success');
+      setAuthNoticeType("success");
     } catch (err) {
-      setAuthNotice(err.message || 'Failed to resend OTP.');
-      setAuthNoticeType('error');
+      setAuthNotice(err.message || "Failed to resend OTP.");
+      setAuthNoticeType("error");
     } finally {
       setAuthLoading(false);
     }
@@ -1943,26 +2244,26 @@ export function AppProvider({ children }) {
   const handleResetPassword = async (event) => {
     event.preventDefault();
     if (newPassword.length < 6) {
-      setAuthNotice('Password must be at least 6 characters long.');
-      setAuthNoticeType('error');
+      setAuthNotice("Password must be at least 6 characters long.");
+      setAuthNoticeType("error");
       return;
     }
     if (newPassword !== confirmPassword) {
-      setAuthNotice('Passwords do not match. Please re-enter.');
-      setAuthNoticeType('error');
+      setAuthNotice("Passwords do not match. Please re-enter.");
+      setAuthNoticeType("error");
       return;
     }
     if (!resetOtp.trim()) {
-      setAuthNotice('Please enter the 6-digit OTP code.');
-      setAuthNoticeType('error');
+      setAuthNotice("Please enter the 6-digit OTP code.");
+      setAuthNoticeType("error");
       return;
     }
 
     try {
       setAuthLoading(true);
-      setAuthNotice('');
+      setAuthNotice("");
       const identifier = forgotIdentifier.trim();
-      const isEmail = identifier.includes('@');
+      const isEmail = identifier.includes("@");
       const payload = {
         ...(isEmail ? { email: identifier } : { username: identifier }),
         otp: resetOtp.trim(),
@@ -1971,21 +2272,21 @@ export function AppProvider({ children }) {
 
       await api.resetPassword(payload);
 
-      setAuthMode('login');
-      setResetOtp('');
-      setNewPassword('');
-      setConfirmPassword('');
+      setAuthMode("login");
+      setResetOtp("");
+      setNewPassword("");
+      setConfirmPassword("");
       setNotice({
-        title: 'Password reset successful',
+        title: "Password reset successful",
         message:
-          'Your password has been reset successfully! You can now log in with your new password.',
-        type: 'success',
+          "Your password has been reset successfully! You can now log in with your new password.",
+        type: "success",
       });
     } catch (err) {
       setAuthNotice(
-        err.message || 'Failed to reset password. Please verify the OTP.'
+        err.message || "Failed to reset password. Please verify the OTP.",
       );
-      setAuthNoticeType('error');
+      setAuthNoticeType("error");
     } finally {
       setAuthLoading(false);
     }
@@ -1995,7 +2296,9 @@ export function AppProvider({ children }) {
     try {
       await api.logout();
     } catch {
-      setLoginError('Signed out on this device. Server logout will be retried when the connection returns.');
+      setLoginError(
+        "Signed out on this device. Server logout will be retried when the connection returns.",
+      );
     }
   };
 
@@ -2021,10 +2324,11 @@ export function AppProvider({ children }) {
     viewDataLoading,
     loadViewData,
     invalidateBookingCatalogue: () => {
-      resourceLoadedAt.current.delete('groups');
-      resourceLoadedAt.current.delete('tests');
+      resourceLoadedAt.current.delete("groups");
+      resourceLoadedAt.current.delete("tests");
     },
-    loadReports: () => resourceStatus.reports !== 'ready' && loadResource('reports'),
+    loadReports: () =>
+      resourceStatus.reports !== "ready" && loadResource("reports"),
     bookingPickerKey,
     setBookingPickerKey,
     registrationGender,
@@ -2104,6 +2408,7 @@ export function AppProvider({ children }) {
     registerPatient,
     updatePatient,
     updateReport,
+    applySavedReport,
     finalise,
     openReport,
     refreshReportDocument,
@@ -2116,6 +2421,7 @@ export function AppProvider({ children }) {
     removeTest,
     addDoctor,
     updateDoctor,
+    deleteDoctor,
     collectPayment,
     handleLogin,
     handleLogout,
@@ -2131,7 +2437,7 @@ export function AppProvider({ children }) {
 export function useApp() {
   const context = useContext(AppContext);
   if (!context) {
-    throw new Error('useApp must be used within an AppProvider');
+    throw new Error("useApp must be used within an AppProvider");
   }
   return context;
 }

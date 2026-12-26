@@ -5,7 +5,6 @@ import {
   LuCheck,
   LuCircleAlert,
   LuCalculator,
-  LuFileText,
 } from "react-icons/lu";
 import {
   patientName,
@@ -13,6 +12,20 @@ import {
   sortTestsByCatalogueOrder,
 } from "../../utils/helpers";
 import { abnormalPresentation } from "../../utils/abnormalPresentation";
+import { publishClinicalConfigurationChange } from "../../utils/abnormalPresentation";
+import {
+  buildTestDesignSettingsWithTemplates,
+  extractTemplatesFromSettings,
+} from "../../utils/interpretationTemplates";
+import {
+  computeInterpretationContentHash,
+  hasMeaningfulInterpretationContent,
+  sanitizeInterpretationHtml,
+} from "../../utils/sanitizeHtml";
+import PatientInterpretationsPanel, {
+  isClinicalReviewValidForItem,
+  normalizeServicesForInterpretations,
+} from "../common/PatientInterpretationsPanel";
 import {
   getResultFlag,
   qualitativeOptions,
@@ -91,7 +104,8 @@ function ManualOverride({ testName, onSet, onClear, applied, disabled }) {
 }
 
 export default function ResultForm({ report, patient, onFinalise }) {
-  const { testGroups, reorderReportTests, currentUser, setData } = useApp();
+  const { testGroups, reorderReportTests, currentUser, applySavedReport } =
+    useApp();
   const [calculated, setCalculated] = useState(null);
   const [savedRows, setSavedRows] = useState({});
   const [clinicalRanges, setClinicalRanges] = useState(null);
@@ -99,6 +113,21 @@ export default function ResultForm({ report, patient, onFinalise }) {
     report.interpretation ?? "",
   );
   const interpretationEdited = useRef(false);
+  const [structuredInterpretations, setStructuredInterpretations] = useState(
+    () => (Array.isArray(report.interpretations) ? report.interpretations : []),
+  );
+  const [hasStructuredField, setHasStructuredField] = useState(() =>
+    Array.isArray(report.interpretations),
+  );
+  const structuredDirtyRef = useRef(false);
+  const [structuredSyncKey, setStructuredSyncKey] = useState(0);
+  const lastServerInterpJsonRef = useRef(
+    JSON.stringify(
+      Array.isArray(report.interpretations) ? report.interpretations : null,
+    ),
+  );
+  const latestVersionRef = useRef(report.version ?? 1);
+  const [approvedTemplatesByTest, setApprovedTemplatesByTest] = useState({});
   const [previewError, setPreviewError] = useState(null);
   const [calculationMessage, setCalculationMessage] = useState("");
   const [overrides, setOverrides] = useState({});
@@ -219,6 +248,35 @@ export default function ResultForm({ report, patient, onFinalise }) {
   }, [report.backendId, previewBody, savingResults, applyingFormulas]);
 
   useEffect(() => {
+    const services = normalizeServicesForInterpretations(report);
+    const ids = [
+      ...new Set(services.map((s) => s.bookableTestId).filter(Boolean)),
+    ];
+    if (!ids.length) return undefined;
+    let active = true;
+    const loadTemplates = () => {
+      api
+        .getApprovedInterpretationTemplates(ids)
+        .then((res) => {
+          if (active && res?.templatesByTest) {
+            setApprovedTemplatesByTest(res.templatesByTest);
+          }
+        })
+        .catch(() => {});
+    };
+    loadTemplates();
+    const channel =
+      typeof BroadcastChannel === "function"
+        ? new BroadcastChannel("sangam-clinical-configuration")
+        : null;
+    channel?.addEventListener("message", loadTemplates);
+    return () => {
+      active = false;
+      channel?.close();
+    };
+  }, [report.backendId, report.bookedServices]);
+
+  useEffect(() => {
     if (!report.backendId || !["Draft", "Pending"].includes(report.status))
       return;
     let current = true;
@@ -229,8 +287,26 @@ export default function ResultForm({ report, patient, onFinalise }) {
       try {
         const latest = await api.getReport(report.backendId);
         if (current) {
+          if (latest.version != null) latestVersionRef.current = latest.version;
           if (!interpretationEdited.current)
             setInterpretation(latest.interpretation ?? "");
+          if (!structuredDirtyRef.current) {
+            const incomingJson = JSON.stringify(
+              Array.isArray(latest.interpretations)
+                ? latest.interpretations
+                : null,
+            );
+            if (incomingJson !== lastServerInterpJsonRef.current) {
+              lastServerInterpJsonRef.current = incomingJson;
+              setHasStructuredField(Array.isArray(latest.interpretations));
+              setStructuredInterpretations(
+                Array.isArray(latest.interpretations)
+                  ? latest.interpretations
+                  : [],
+              );
+              setStructuredSyncKey((n) => n + 1);
+            }
+          }
           setClinicalRanges({
             id: report.backendId,
             gender: latest.patientSnapshot?.gender,
@@ -351,21 +427,69 @@ export default function ResultForm({ report, patient, onFinalise }) {
       };
     });
 
+  const buildInterpretationsPayload = (list) =>
+    (list || []).map((entry, idx) => ({
+      id: entry.id,
+      sourceTemplateId: entry.sourceTemplateId || null,
+      sourceTemplateRevision: entry.sourceTemplateRevision ?? null,
+      bookableTestId: entry.bookableTestId,
+      bookedServiceId: entry.bookedServiceId,
+      testNameSnapshot: entry.testNameSnapshot || "",
+      title: String(entry.title ?? "").trim(),
+      contentHtml: sanitizeInterpretationHtml(entry.contentHtml || ""),
+      contentFormat: "html",
+      visible: entry.visible !== false,
+      order: idx,
+      clinicalReview: entry.clinicalReview || {
+        reviewed: false,
+        contentHash: "",
+      },
+    }));
+
   const saveDraft = async () => {
     setSavingResults(true);
     setCalculationMessage("");
     try {
-      const result = await api.saveResults(report.backendId, {
+      const includeStructured =
+        hasStructuredField || structuredDirtyRef.current;
+      const payload = {
         items: observations().map(resultObservation),
         interpretation,
-      });
+        ...(latestVersionRef.current
+          ? { expectedVersion: latestVersionRef.current }
+          : {}),
+        ...(includeStructured
+          ? {
+              interpretations: buildInterpretationsPayload(
+                structuredInterpretations,
+              ),
+            }
+          : {}),
+      };
+      const result = await api.saveResults(report.backendId, payload);
+      if (result.version != null) latestVersionRef.current = result.version;
       const rows = Object.fromEntries(
         result.items.map((item) => [item._id, item]),
       );
       setSavedRows(rows);
       setCalculated(null);
       setOverrides({});
-      setCalculationMessage("Draft results saved.");
+      interpretationEdited.current = false;
+      structuredDirtyRef.current = false;
+      if (includeStructured || Array.isArray(result.interpretations)) {
+        const nextList = Array.isArray(result.interpretations)
+          ? result.interpretations
+          : [];
+        lastServerInterpJsonRef.current = JSON.stringify(
+          Array.isArray(result.interpretations) ? result.interpretations : null,
+        );
+        setHasStructuredField(Array.isArray(result.interpretations));
+        setStructuredInterpretations(nextList);
+      }
+      if (applySavedReport && report.id) {
+        applySavedReport(report.id, result);
+      }
+      setCalculationMessage("Draft results and interpretations saved.");
     } catch (err) {
       setCalculationMessage(err.message);
     } finally {
@@ -373,12 +497,134 @@ export default function ResultForm({ report, patient, onFinalise }) {
     }
   };
 
+  const handleSaveInterpretationAsDefault = async (
+    item,
+    { reason, autoLoadOnBooking, defaultVisible },
+  ) => {
+    const testId = item.bookableTestId;
+    const currentRecord = await api.getReportDesign(testId);
+    const activeSettings =
+      currentRecord?.draft?.settings ?? currentRecord?.approved?.settings ?? {};
+    const existingList = extractTemplatesFromSettings(activeSettings);
+    const sanitizedContent = sanitizeInterpretationHtml(item.contentHtml || "");
+    if (!hasMeaningfulInterpretationContent(sanitizedContent)) {
+      throw new Error(
+        "Interpretation content cannot be empty when saving as default.",
+      );
+    }
+    const existingIdx = item.sourceTemplateId
+      ? existingList.findIndex(
+          (tpl) => String(tpl.id) === String(item.sourceTemplateId),
+        )
+      : -1;
+    const updatedTemplate = {
+      id: existingIdx >= 0 ? existingList[existingIdx].id : item.id,
+      title: String(item.title || "Clinical Interpretation").trim(),
+      contentHtml: sanitizedContent,
+      contentFormat: "html",
+      autoLoadOnBooking: Boolean(autoLoadOnBooking),
+      defaultVisible: Boolean(defaultVisible),
+      order: existingIdx >= 0 ? existingIdx : existingList.length,
+    };
+    const nextTemplates =
+      existingIdx >= 0
+        ? existingList.map((tpl, i) =>
+            i === existingIdx ? updatedTemplate : tpl,
+          )
+        : [...existingList, updatedTemplate];
+    const nextSettings = buildTestDesignSettingsWithTemplates(
+      activeSettings,
+      nextTemplates,
+      {
+        filterEmpty: true,
+      },
+    );
+    const drafted = await api.saveReportDesign({
+      testId,
+      revision: currentRecord.revision,
+      reason,
+      enabled:
+        currentRecord?.draft?.enabled ??
+        currentRecord?.approved?.enabled ??
+        true,
+      settings: nextSettings,
+    });
+    await api.approveReportDesign({
+      testId,
+      revision: drafted.revision,
+      reason,
+    });
+    publishClinicalConfigurationChange();
+  };
+
+  const isReviewPreselected = (item) => {
+    if (item.reviewDefaultOff || !item.sourceTemplateId) return false;
+    const approved = approvedTemplatesByTest[String(item.bookableTestId)];
+    if (!approved || approved.revision !== item.sourceTemplateRevision) return false;
+    const template = approved.templates.find(({ id }) => String(id) === String(item.sourceTemplateId));
+    return Boolean(template &&
+      computeInterpretationContentHash(template) === computeInterpretationContentHash(item));
+  };
+
   const handleSubmit = (event) => {
     event.preventDefault();
+    const obs = observations();
+    const includeStructured = hasStructuredField || structuredDirtyRef.current;
+    const preselectedReviews = new Set();
+    if (includeStructured && structuredInterpretations.length > 0) {
+      const filledServices = new Set(
+        obs
+          .filter(
+            (row) => String(row.value ?? "").trim() || row.formulaSnapshot,
+          )
+          .map((row) => String(row.bookedServiceId || ""))
+          .filter(Boolean),
+      );
+      const servicesWithItems = new Set(
+        obs.map((row) => String(row.bookedServiceId || "")).filter(Boolean),
+      );
+      for (const item of structuredInterpretations) {
+        if (item.visible === false) continue;
+        if (!hasMeaningfulInterpretationContent(item.contentHtml)) continue;
+        const svcId = String(item.bookedServiceId || "");
+        const published =
+          !allowPartial ||
+          filledServices.has(svcId) ||
+          !servicesWithItems.has(svcId);
+        if (!published) continue;
+        if (!isClinicalReviewValidForItem(item)) {
+          if (isReviewPreselected(item)) {
+            preselectedReviews.add(item.id);
+            continue;
+          }
+          setCalculationMessage(
+            `Please confirm clinical review ("I reviewed this interpretation for this patient.") for "${item.title || item.testNameSnapshot || "Interpretation"}" before finalising.`,
+          );
+          return;
+        }
+      }
+    }
+    if (preselectedReviews.size && !window.confirm(
+      "Confirm that you reviewed the selected interpretations for this patient before finalising.",
+    )) return;
+
+    const finalInterpretations = preselectedReviews.size
+      ? structuredInterpretations.map((item) => preselectedReviews.has(item.id)
+        ? { ...item, clinicalReview: { reviewed: true, contentHash: computeInterpretationContentHash(item) } }
+        : item)
+      : structuredInterpretations;
     const updatedReport = {
       ...report,
-      tests: observations(),
+      version: latestVersionRef.current ?? report.version,
+      tests: obs,
       interpretation,
+      ...(includeStructured
+        ? {
+            interpretations: buildInterpretationsPayload(
+              finalInterpretations,
+            ),
+          }
+        : {}),
     };
     onFinalise(updatedReport, event, allowPartial);
   };
@@ -476,6 +722,7 @@ export default function ResultForm({ report, patient, onFinalise }) {
           <h2>
             {report.number} · {patientName(patient)}
           </h2>
+          <p>Referred by: {report.doctorSnapshot?.name || patient?.reference || "Self"}</p>
           {/* <p>{orderedRows.map((test) => test.name).join(", ")}</p> */}
           <p>
             {[
@@ -985,6 +1232,7 @@ export default function ResultForm({ report, patient, onFinalise }) {
                         updateFieldValue(rowKey, "remark", e.target.value)
                       }
                       placeholder="Optional remark"
+                      tabIndex={-1}
                     />
                   </td>
                 </tr>
@@ -994,11 +1242,27 @@ export default function ResultForm({ report, patient, onFinalise }) {
         </table>
       </div>
 
-      <section className="panel result-interpretation">
+      <PatientInterpretationsPanel
+        previewFirst
+        isReviewPreselected={isReviewPreselected}
+        report={report}
+        interpretations={structuredInterpretations}
+        externalSyncKey={structuredSyncKey}
+        approvedTemplatesByTest={approvedTemplatesByTest}
+        canSaveAsDefault={canOverride}
+        onSaveAsDefault={handleSaveInterpretationAsDefault}
+        disabled={savingResults || applyingFormulas}
+        onChange={(nextList) => {
+          structuredDirtyRef.current = true;
+          setHasStructuredField(true);
+          setStructuredInterpretations(nextList);
+        }}
+      />
+
+      {/* <section className="panel result-interpretation">
         <label className="form-field">
           <span className="field-label">
-            <LuFileText aria-hidden="true" size={18} />
-            Patient-specific interpretation
+            Report-level summary interpretation (plain text)
             <small aria-hidden="true">{interpretation.length} / 4000</small>
           </span>
           <textarea
@@ -1052,7 +1316,7 @@ export default function ResultForm({ report, patient, onFinalise }) {
             </select>
           </label>
         )}
-      </section>
+      </section> */}
       <footer
         style={{
           display: "flex",

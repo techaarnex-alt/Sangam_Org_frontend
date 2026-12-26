@@ -24,6 +24,10 @@ export default function Topbar() {
     business: 'Business Intelligence & Revenue',
     profile: 'Laboratory Profile',
     setting: 'System Settings',
+    'system-setting': 'System Settings',
+    'system-setting/abnormal-results': 'Abnormal Result Settings',
+    'system-setting/printer': 'Customize Printer',
+    'system-setting/interpretations': 'Interpretation Settings',
     formulas: 'Formula Management',
   };
 

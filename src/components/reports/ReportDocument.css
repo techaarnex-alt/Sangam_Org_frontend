@@ -470,6 +470,24 @@
   overflow-wrap: anywhere;
 }
 
+.sangam-document .sangam-interpretation.sangam-interpretation-rich,
+.sangam-document .rk-report-paper .sangam-interpretation.sangam-interpretation-rich,
+.sangam-document .sangam-interpretation.sangam-interpretation-rich .sangam-interpretation-html,
+.sangam-document .sangam-interpretation.sangam-interpretation-rich .sangam-interpretation-html p {
+  white-space: normal;
+  line-height: 1.38;
+}
+
+.sangam-document .sangam-interpretation.sangam-interpretation-rich .sangam-interpretation-html + .sangam-interpretation-html {
+  margin-top: 2.5mm;
+}
+
+.sangam-document.pdf-export.sangam-has-rich-interpretation .rk-report-paper {
+  height: 296.5mm;
+  margin: 0 auto;
+  box-shadow: none;
+}
+
 .sangam-document .rk-report-paper > .rk-custom-watermark {
   position: absolute;
   inset: 75mm 30mm auto;

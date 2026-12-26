@@ -7,9 +7,20 @@ import {
 } from '../../utils/helpers';
 import './Doctors.css';
 
-export function DoctorRow({ doctor, reports, onSave }) {
+export function DoctorRow({ doctor, reports, onSave, onDelete }) {
   const [draft, setDraft] = useState(doctor);
+  const [deleting, setDeleting] = useState(false);
   useEffect(() => setDraft(doctor), [doctor]);
+
+  async function confirmDelete() {
+    if (!window.confirm(`Remove ${doctor.name} from the referral list? Existing reports will keep their referral details.`)) return;
+    setDeleting(true);
+    try {
+      await onDelete(doctor);
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   const update = (field, value) =>
     setDraft((current) => ({ ...current, [field]: value }));
@@ -106,15 +117,20 @@ export function DoctorRow({ doctor, reports, onSave }) {
         <b>{formatEarnings(monthlyEarnings)}</b>
         <small>This month</small>
       </td>
-      <td>
+      <td className="doctor-row-actions">
         <button
           type="button"
           className="secondary percentage-save"
-          disabled={!isChanged}
+          disabled={!isChanged || deleting}
           onClick={() => onSave(doctor.id, draft)}
         >
           Save
         </button>
+        {onDelete && (
+          <button type="button" className="secondary percentage-save doctor-delete" disabled={deleting} onClick={confirmDelete}>
+            {deleting ? 'Removing…' : 'Delete'}
+          </button>
+        )}
       </td>
     </tr>
   );
@@ -129,6 +145,9 @@ export default function Doctors({
   const doctors = propDoctors || app.data.doctors;
   const reports = propReports || app.data.reports;
   const onSave = propOnSave || app.updateDoctor;
+  const onDelete = ['administrator', 'receptionist'].includes(app.currentUser?.role)
+    ? app.deleteDoctor
+    : undefined;
   const addDoctor = app.addDoctor;
 
   return (
@@ -220,7 +239,7 @@ export default function Doctors({
                 <th>Today</th>
                 <th>This week</th>
                 <th>This month</th>
-                <th aria-label="Save doctor" />
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -231,6 +250,7 @@ export default function Doctors({
                     doctor={doctor}
                     reports={reports}
                     onSave={onSave}
+                    onDelete={onDelete}
                   />
                 ))
               ) : (

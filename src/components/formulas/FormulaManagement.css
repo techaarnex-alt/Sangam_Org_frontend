@@ -124,3 +124,42 @@
   .formula-filters { grid-template-columns: minmax(0, 1fr); }
   .formula-management > .formula-pane { padding: 14px; }
 }
+.formula-loader-area,
+.formula-loader-inline,
+.formula-field-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.formula-loader-area {
+  display: flex;
+  justify-content: center;
+  min-height: 130px;
+}
+
+.formula-loader-spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid #ebd6d9;
+  border-top-color: #b50620;
+  border-radius: 50%;
+  animation: formula-loader-spin 700ms linear infinite;
+}
+
+.formula-loader-area .formula-loader-spinner {
+  width: 32px;
+  height: 32px;
+  border-width: 3px;
+}
+
+@keyframes formula-loader-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .formula-loader-spinner { animation: none; }
+}
+
