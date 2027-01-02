@@ -1612,3 +1612,11 @@ button.category-nav-tab.active .category-nav-subbadge {
 .catalogue-dropdown-actions {
   margin-top: 12px;
 }
+button.secondary.catalogue-print-button {
+  padding: 14px 18px;
+  border-radius: 12px;
+  border-color: #efbd52;
+  color: #aa001e;
+  font-size: 1.125rem;
+}
+

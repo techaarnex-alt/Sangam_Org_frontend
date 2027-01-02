@@ -97,7 +97,7 @@ const request = (path, options = {}) => {
     return write;
   }
 
-  if (method !== 'GET' || body !== undefined || (headers && Object.keys(headers).length)) {
+  if (options.fresh || method !== 'GET' || body !== undefined || (headers && Object.keys(headers).length)) {
     return sendRequest(url, options, sessionPublic);
   }
   const key = getAccessToken() + ':' + url;
@@ -151,8 +151,8 @@ export const api = {
   createTestGroup: (body) => request('/test-groups', { method: 'POST', body }),
 
   // Catalogue
-  getCatalogueCategories: () => request('/test-catalogue/categories'),
-  getCatalogueTests: (category = 'All', params) => request(`/test-catalogue/categories/${id(category)}/tests`, { params }),
+  getCatalogueCategories: (options) => request('/test-catalogue/categories', options),
+  getCatalogueTests: (category = 'All', params, options) => request(`/test-catalogue/categories/${id(category)}/tests`, { ...options, params }),
   getCatalogueTest: (testId) => request(`/test-catalogue/tests/${id(testId)}`),
   createCatalogueTest: (category, body) => request(`/test-catalogue/categories/${id(category)}/tests`, { method: 'POST', body }),
   updateCatalogueTest: (testId, body) => request(`/test-catalogue/tests/${id(testId)}`, { method: 'PUT', body }),

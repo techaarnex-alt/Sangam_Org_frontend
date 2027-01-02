@@ -14,6 +14,7 @@ import TestView from "./TestView";
 import TestEdit from "./TestEdit";
 import Breadcrumbs from "./Breadcrumbs";
 import ReorderModal from "./ReorderModal";
+import { loadPrintCatalogue, renderPrintCatalogue } from "./cataloguePrint";
 import "./TestCatalogue.css";
 
 const SEARCH_DELAY_MS = 300;
@@ -53,11 +54,39 @@ const parseCataloguePath = () => {
 };
 
 export default function TestCatalogue() {
-  const { printCatalogue, invalidateBookingCatalogue } = useApp();
+  const { invalidateBookingCatalogue } = useApp();
 
   // Route state
   const [route, setRoute] = useState(parseCataloguePath);
   const [notice, setNotice] = useState("");
+  const [printLoading, setPrintLoading] = useState(false);
+  const [printError, setPrintError] = useState("");
+
+  const handlePrint = async () => {
+    setPrintError("");
+    const preview = window.open("", "_blank");
+    if (!preview) {
+      setPrintError("Print preview was blocked. Allow pop-ups for this site and try again.");
+      return;
+    }
+
+    setPrintLoading(true);
+    try {
+      preview.opener = null;
+      preview.document.title = "SD-Test-Availability";
+      preview.document.body.textContent = "Loading test catalogue…";
+      const { categories, tests } = await loadPrintCatalogue(api);
+      if (preview.closed) return;
+      renderPrintCatalogue(preview.document, categories, tests);
+      preview.focus();
+      preview.print();
+    } catch {
+      preview.close();
+      setPrintError("Could not prepare the latest test catalogue for printing. Please try again.");
+    } finally {
+      setPrintLoading(false);
+    }
+  };
 
   // Categories & Dynamic Counts
   const [categoriesData, setCategoriesData] = useState({
@@ -315,17 +344,18 @@ export default function TestCatalogue() {
           <span className="eyebrow">TEST CATALOGUE</span>
         </div>
         <div className="catalogue-page-head-actions">
-          {printCatalogue && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={printCatalogue}
-            >
-              Print test availability / Save PDF
-            </button>
-          )}
+          <button
+            type="button"
+            className="secondary catalogue-print-button"
+            disabled={printLoading}
+            aria-busy={printLoading}
+            onClick={handlePrint}
+          >
+            {printLoading ? "Loading test catalogue…" : "Print test availability / Save PDF"}
+          </button>
         </div>
       </header>
+      {printError && <div className="catalogue-error-banner" role="alert">{printError}</div>}
 
       {/* Breadcrumb Navigation */}
       <Breadcrumbs crumbs={breadcrumbs} onNavigate={navigateTo} />
